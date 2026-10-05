@@ -11,11 +11,13 @@ _* See [compliance section](#compliance)_
 > [!NOTE]
 > This is a human-written project with limited AI assistance. See the [AI Disclaimer](#ai-disclaimer) for details.
 
+
 ## Dependencies
 
 This gem requires Rails >= 7.2 and Ruby >= 3.3.
 
 This gem has no dependencies on other packages when installed as a gem.
+
 
 ## Quick start
 
@@ -89,19 +91,37 @@ window.skadi.consent({
 
 For more customisation, see the generated `config/initializers/skadi.rb` file ([source](lib/generators/skadi/install/templates/skadi_initializer.rb)).
 
+
 ## AI Disclaimer
 
-This gem is human-written, with AI used improve the quality of the code, corresponding to [level 3 to 4](https://www.visidata.org/blog/2026/ai/#self-assessed-ai-level-for-contributions) on the VisiData AI scale:
+This gem is human-written, with AI used to improve the quality of the code, corresponding to [level 3 to 4](https://www.visidata.org/blog/2026/ai/#self-assessed-ai-level-for-contributions) on the VisiData AI scale:
 
 > **Level 3**: Human coded, bots assisted non-trivially  
 > **Level 4**: Human coded, bots helped significantly
 
 AI was used for same-line autocomplete suggestions, research and code review. Humans made all the architectural decisions, logic and the resulting code.
 
+
 ## Why use Skadi?
 
-> **Todo:**  
-> add why skadi is great
+Skadi is **first party**. The data that you collect is stored on your servers and never sent to third parties.
+
+Skadi is **privacy focused**. It was built to ensure that your users' privacy is respected.
+
+Skadi has **fine-grained consent**. Give your users complete control over if and how they are tracked.
+
+Skadi provides a **data dashboard**. Explore and share your website's analytics data without third party tools.
+
+Additionally, the Skadi gem's only dependency is Rails, and makes no assumptions about how your app bundles assets. 
+
+|  | Skadi | Ahoy | Plausible             | GA |
+|---|---|---|-----------------------|---|
+| First party | Yes | Yes | No                    | No |
+| Privacy focused | Yes | No | Yes<sup>1</sup> | No |
+| Fine-grained consent | Yes | No | No                    | No |
+| Data dashboard | Yes | No | Yes                   | Yes |
+
+<sup><sup>1</sup>Plausible's automatic use of anonymity sets without the ability to withdraw consent may not be compliant with some privacy laws.</sup>
 
 
 ## Compliance
@@ -111,13 +131,31 @@ Skadi respects users' privacy without any additional configuration. This means t
 > [!NOTE]
 > It is your responsibility to comply with any applicable privacy laws. Skadi does not provide any legal advice as to the compliance of your use of Skadi.
 
-### Cookies
 
-The __skadi_id__ cookie is used to store a unique identifier for a user. This identifier is used to track the user across multiple visits to the site. This cookie is set when the `window.skadi.consent()` function is called in the front end.
+### Cookie tracking
 
-The __skadi_tracking_opt_out__ cookie is used to indicate the user has opted out of tracking. This is a necessary cookie and does not contain any user information. This cookie is set when the `window.skadi.optOut()` function is called in the front end.
+The __skadi_id__ analytics cookie is used to store a unique identifier for a user. This identifier is used to track the user across multiple visits to the site. This cookie is only set after the user provides consent:
 
-### Anonymity Sets
+```
+# In a controller
+skadi.cookie_consent!(true)
+
+// On the front end
+window.skadi.consent({cookie: true})
+```
+
+When a user withdraws consent for cookies, the tracking token is discarded and all existing data can no longer be linked to that user. The user's current visit is converted into an anonymity set, if they have provided consent.
+
+```
+# In a controller
+skadi.cookie_consent!(false)
+
+// On the front end
+window.skadi.consent({cookie: false})
+```
+
+
+### Anonymity set tracking
 
 Some DPAs provide exceptions that allow for limited tracking of users before they consent, provided that the data is aggregated within a short time-frame. For example, the [Statistical Purposes exception](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/#statistical) for the UK GDPR.
 
@@ -135,9 +173,49 @@ This anonymity set is calculated using a hash of the User's IP Address, their Us
 anonymity_set = hash(ip_address + user_agent + pepper)
 ```
 
-Although the resulting value contains no personal information, it can still be used to track users, so it is considered pseudonymous rather than truly anonymous, and thus still subject to privacy laws. Once the pepper has been discarded, the anonymity set can no longer track users; the pepper is rotated and discarded daily, making the data collected fully anonymous.
+Although the resulting token contains no personal information, it can still be used to track users, so it is considered pseudonymous rather than truly anonymous, and thus still subject to privacy laws. Once the pepper has been discarded, the anonymity set can no longer be used to identify an individual; the pepper is rotated and discarded daily, making the data collected fully anonymous after a day.
 
-Many privacy laws also require that users be given the option to opt-out of anonymisation-set tracking. Calling the `window.skadi.optOut()` function in the front end will set a cookie that will prevent Skadi from generating anonymisation sets for that user. Their views and events will still be collected, but no personal data will be stored.
+Some privacy laws also require that users be given the option to opt-out of anonymisation-set tracking:
+
+```
+# In a controller
+skadi.anonymity_set_consent!(false)
+
+// On the front end
+window.skadi.consent({anonymity_set: false})
+```
+
+This will remove the anonymity set token from the database for the current and previous visits, and will set the necessary `skadi_anonymity_set` cookie to keep track of the user's consent.
+
+Skadi will still collect view, event and demographic data for these users, but they will not be linked to an individual, and no personal information will be stored.
+
+
+### User tracking
+
+Skadi can be configured to track visits using the logged-in user's ID. The user's visits will be linked to the user model once consent has been granted:
+```
+# In a controller
+skadi.user_consent!(true)
+
+// On the front end
+window.skadi.consent({user: true})
+```
+
+When the `track_users` configuration option is enabled, Skadi will automatically start tracking visits using the user's ID. You should only enable this if you already have consent to track _all users_.
+```ruby
+Skadi.configure do |config|
+  config.track_users = true
+end
+```
+
+User tracking consent can be revoked, even when `track_users` is enabled. On revocation, the current user's id is removed from the current visit and all existing visits in the database:
+```
+# In a controller
+skadi.user_consent!(false)
+
+// On the front end
+window.skadi.consent({user: false})
+```
 
 ## Configuration
 
