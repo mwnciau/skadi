@@ -11,3 +11,4 @@ To do:
 * Add support for turbo
 * add events for consent changes?
 * run user agent parser on latest data
+* Should we align the view/demographic/consent between FE and BE?

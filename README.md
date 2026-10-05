@@ -25,7 +25,7 @@ Install the gem:
 bundle add skadi
 ```
 
-Generate and run the database migration:
+Generate and run the Skadi initialiser and database migration:
 
 ```shell
 rails generate skadi:install
@@ -40,11 +40,54 @@ class ApplicationController
 end
 ```
 
+Add Skadi to your routes:
+
+```ruby
+mount Skadi::Engine => "/skadi"
+```
+
 Add the Skadi tracking tag to your layout:
 
 ```erb
 <%= skadi_tag %>
 ```
+
+All controller actions will now be automatically tracked and verified. Start tracking your own data and consent from the front end or your controllers:
+
+```ruby
+# Inside a Rails controller:
+def show
+  # Record events with arbitrary data
+  skadi.event("event name", {some: "property"})
+  
+  # Record counts of sensitive data in aggregated buckets, not linked to other data
+  skadi.demographic("nationality", "British")
+  
+  # Enable/disable tracking sessions using cookies
+  skadi.cookie_consent!(true)
+  
+  # Enable/disable tracking sessions by anonymity sets (a daily hash of IP/User Agent)
+  skadi.anonymity_set_consent!(false)
+  
+  # Enable/disable tracking sessions by user id
+  skadi.user_consent!(true)
+end
+```
+
+```javascript
+// Or on the front end:
+window.skadi.event("event name", {some: "property"})
+window.skadi.demographic("nationality", "British")
+
+// Consent is only changed if the key/value pair is specified in the hash
+window.skadi.consent({
+  cookie: true,
+  anonymity_set: false,
+  user: true,
+})
+```
+
+For more customisation, see the generated `config/initializers/skadi.rb` file ([source](lib/generators/skadi/install/templates/skadi_initializer.rb)).
 
 ## AI Disclaimer
 
