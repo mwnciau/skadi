@@ -217,6 +217,48 @@ skadi.user_consent!(false)
 window.skadi.consent({user: false})
 ```
 
+
+## API
+
+### skadi.event
+
+Creates a new event and optionally links it to the current view and visit.
+
+```
+# In a controller
+skadi.event(name, properties = {}, sensitive: false)
+
+
+// On the front end
+window.skadi.event(name, properties = {}, sensitive = false)
+```
+
+| Parameter  | Type    | Description                                                                                                                                                                      |
+|------------|---------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| name       | string  | The name of the event.                                                                                                                                                           |
+| properties | hash    | Optional. A string-keyed hash containing arbitrary data to be linked with the event.                                                                                             |
+| sensitive  | boolean | Optional. Whether the event contains sensitive data. Events marked as sensitive will not be linked to a view or visit, isolating the sensitive data. |
+
+
+### skadi.demographic
+
+Increments a demographic bucket for a given name and value.
+
+```
+# In a controller
+skadi.demographic(name, value, action_specific: false)
+
+
+// On the front end
+window.skadi.demographic(name, value, actionSpecific = false)
+```
+
+| Parameter       | Type    | Description                                                                                                                          |
+|-----------------|---------|--------------------------------------------------------------------------------------------------------------------------------------|
+| name            | string  | The name of the demographic.                                                                                                         |
+| value           | string  | The value bucket for the demographic.                                                                                                |
+| action_specific | boolean | Optional. Whether the demographic should be scoped to the current action, e.g. FCP for a page, or unscoped, e.g. the user's browser. |
+
 ## Configuration
 
 > **Todo:**  
