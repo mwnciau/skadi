@@ -47,6 +47,7 @@ type SkadiDemographic = {
 type SkadiEvent = {
   name: string;
   properties: Record<string, unknown>;
+  sensitive: boolean;
 };
 
 const options: SkadiOptions = {
@@ -109,14 +110,14 @@ const bucketise = (value: number, buckets: [number, number, number, number]): st
   return `> ${buckets[3]}ms`;
 };
 
-const addDemographic = (name: string, value: string | boolean | null, viewDemographic: boolean = false) => {
+const addDemographic = (name: string, value: string | boolean | null, actionSpecific: boolean = false) => {
   if (value === null) {
     return;
   }
 
   const demographic: SkadiDemographic = { name, value: value.toString() };
 
-  if (viewDemographic) {
+  if (actionSpecific) {
     demographic.uri = options.uri;
   }
 
@@ -182,12 +183,12 @@ _window.addEventListener("visibilitychange", () => {
 });
 
 _window.skadi = {
-  event: (name: string, properties: Record<string, unknown> = {}) => {
-    events.push({ name, properties });
+  event: (name: string, properties: Record<string, unknown> = {}, sensitive: boolean = false) => {
+    events.push({ name, properties, sensitive });
     queueRequest();
   },
-  demographic: (name: string, value: string, isPageSpecific: boolean = false) => {
-    addDemographic(name, value, isPageSpecific);
+  demographic: (name: string, value: string, actionSpecific: boolean = false) => {
+    addDemographic(name, value, actionSpecific);
     queueRequest();
   },
   consent: (newConsent: Consent) => {
