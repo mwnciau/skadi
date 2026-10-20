@@ -155,6 +155,20 @@ module Skadi
       @events << event
     end
 
+    # Set consent for tracking across all consent types in one call. Each parameter is optional;
+    # omitting one (or passing nil) leaves that consent type unchanged. E.g.:
+    #
+    #   skadi.consent(cookie: true, anonymity_set: false, user: true)
+    #
+    # @param [TrueClass, FalseClass, nil] anonymity_set
+    # @param [TrueClass, FalseClass, nil] cookie
+    # @param [TrueClass, FalseClass, nil] user
+    def consent(anonymity_set: nil, cookie: nil, user: nil)
+      anonymity_set_consent!(anonymity_set) unless anonymity_set.nil?
+      cookie_consent!(cookie) unless cookie.nil?
+      user_consent!(user) unless user.nil?
+    end
+
     # Set consent for tracking by anonymity set
     # @param [TrueClass, FalseClass] consent
     def anonymity_set_consent!(consent)
