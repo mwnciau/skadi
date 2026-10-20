@@ -61,16 +61,16 @@ All controller actions will now be automatically tracked and verified. Start tra
 def show
   # Record events with arbitrary data
   skadi.event("event name", {some: "property"})
-  
+
   # Record counts of sensitive data in aggregated buckets, not linked to other data
   skadi.demographic("nationality", "British")
-  
+
   # Enable/disable tracking sessions using cookies
   skadi.cookie_consent!(true)
-  
+
   # Enable/disable tracking sessions by anonymity sets (a daily hash of IP/User Agent)
   skadi.anonymity_set_consent!(false)
-  
+
   # Enable/disable tracking sessions by user id
   skadi.user_consent!(true)
 end
@@ -99,7 +99,7 @@ This gem is human-written, with AI used to improve the quality of the code, corr
 > **Level 3**: Human coded, bots assisted non-trivially  
 > **Level 4**: Human coded, bots helped significantly
 
-AI was used for same-line autocomplete suggestions, research and code review. Humans made all the architectural decisions, logic and the resulting code.
+AI was used for same-line autocomplete suggestions, research, and code review. Humans made all the architectural decisions, logic, and the resulting code.
 
 
 ## Why use Skadi?
@@ -108,25 +108,29 @@ Skadi is **first party**. The data that you collect is stored on your servers an
 
 Skadi is **privacy focused**. It was built to ensure that your users' privacy is respected.
 
-Skadi has **fine-grained consent**. Give your users complete control over if and how they are tracked.
+Skadi has **cookie tracking opt-in**. Tracking cookies are only set once a user consents, so you still get accurate return-visit data from those who opt in.
 
 Skadi provides a **data dashboard**. Explore and share your website's analytics data without third party tools.
 
-Additionally, the Skadi gem's only dependency is Rails, and makes no assumptions about how your app bundles assets. 
+Additionally, the Skadi gem's only dependency is Rails, and makes no assumptions about how your app bundles assets.
 
-|  | Skadi | Ahoy | Plausible             | GA |
-|---|---|---|-----------------------|---|
-| First party | Yes | Yes | No                    | No |
-| Privacy focused | Yes | No | Yes<sup>1</sup> | No |
-| Fine-grained consent | Yes | No | No                    | No |
-| Data dashboard | Yes | No | Yes                   | Yes |
+|                        | Skadi | Ahoy                | Plausible      | GA  |
+|------------------------|-------|---------------------|----------------|-----|
+| First party            | Yes   | Yes                 | No             | No  |
+| Privacy focused        | Yes   | Partial<sup>1</sup> | Yes            | No  |
+| Cookie tracking opt-in | Yes   | No<sup>2</sup>      | No<sup>3</sup> | Yes |
+| Data dashboard         | Yes   | No                  | Yes            | Yes |
 
-<sup><sup>1</sup>Plausible's automatic use of anonymity sets without the ability to withdraw consent may not be compliant with some privacy laws.</sup>
+<sup>1</sup>Ahoy in cookieless mode derives a visitor token from a [hash of IP address and user agent](https://github.com/ankane/ahoy/blob/f441707688dfde0ac77ae2494982926cebcec7c8/lib/ahoy/tracker.rb#L251), with no salt and no rotation, so visitors can be linked indefinitely. This may not be compliant with some privacy laws.<br>
+<sup>2</sup>Ahoy has no built-in per-user consent mechanism.<br>
+<sup>3</sup>Plausible is cookieless by design and has no option to set tracking cookies.
+
+Last updated October 2026.
 
 
 ## Compliance
 
-Skadi respects users' privacy without any additional configuration. This means that Skadi will not store any personal data or track individual users without explicit consent.
+Skadi respects users' privacy without any additional configuration. This means that Skadi, by default, will not store any personal data or track individual users without explicit consent.
 
 > [!NOTE]
 > It is your responsibility to comply with any applicable privacy laws. Skadi does not provide any legal advice as to the compliance of your use of Skadi.
@@ -136,20 +140,22 @@ Skadi respects users' privacy without any additional configuration. This means t
 
 The __skadi_id__ analytics cookie is used to store a unique identifier for a user. This identifier is used to track the user across multiple visits to the site. This cookie is only set after the user provides consent:
 
-```
-# In a controller
+```ruby
+# In a controller action
 skadi.cookie_consent!(true)
-
+```
+```javascript
 // On the front end
 window.skadi.consent({cookie: true})
 ```
 
-When a user withdraws consent for cookies, the tracking token is discarded and all existing data can no longer be linked to that user. The user's current visit is converted into an anonymity set, if they have provided consent.
+When a user withdraws consent for cookies, the tracking token is discarded and all existing data can no longer be linked to that user. The user's current visit is converted into an anonymity set, if anonymity set tracking is enabled for them.
 
-```
-# In a controller
+```ruby
+# In a controller action
 skadi.cookie_consent!(false)
-
+```
+```javascript
 // On the front end
 window.skadi.consent({cookie: false})
 ```
@@ -159,7 +165,7 @@ window.skadi.consent({cookie: false})
 
 Some DPAs provide exceptions that allow for limited tracking of users before they consent, provided that the data is aggregated within a short time-frame. For example, the [Statistical Purposes exception](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/#statistical) for the UK GDPR.
 
-Skadi allows you to enable the use of pseudonymous "anonymity sets" that can track a user's visit across multiple pages throughout a day:
+Skadi allows the use of pseudonymous "anonymity sets" that can track a user's visit across multiple pages throughout a day. These are disabled by default, but you can enable them for all users by configuration; users are still able to opt out using the consent API.
 
 ```ruby
 Skadi.configure do |config|
@@ -173,35 +179,39 @@ This anonymity set is calculated using a hash of the User's IP Address, their Us
 anonymity_set = hash(ip_address + user_agent + pepper)
 ```
 
-Although the resulting token contains no personal information, it can still be used to track users, so it is considered pseudonymous rather than truly anonymous, and thus still subject to privacy laws. Once the pepper has been discarded, the anonymity set can no longer be used to identify an individual; the pepper is rotated and discarded daily, making the data collected fully anonymous after a day.
+Although the resulting token contains no personal information, it can still be used to track users, so it is considered pseudonymous rather than truly anonymous, and thus still subject to privacy laws. Once the pepper has been discarded, the anonymity set can no longer be used to identify an individual; the pepper is rotated and discarded daily, making the data collected fully anonymous after a day; the lifetime and reset hour of the pepper can be changed by [configuration](lib/skadi/configuration.rb).
 
-Some privacy laws also require that users be given the option to opt-out of anonymisation-set tracking:
+Some privacy laws (e.g. [the UK ICO's 'simple and free' means to object]) also require that users be given the option to opt-out of anonymisation-set tracking:
 
-```
-# In a controller
+```ruby
+# In a controller action
 skadi.anonymity_set_consent!(false)
-
+```
+```javascript
 // On the front end
 window.skadi.consent({anonymity_set: false})
 ```
 
 This will remove the anonymity set token from the database for the current and previous visits, and will set the necessary `skadi_anonymity_set` cookie to keep track of the user's consent.
 
-Skadi will still collect view, event and demographic data for these users, but they will not be linked to an individual, and no personal information will be stored.
+Skadi will still collect view, event, and demographic data for these users, but they will not be linked to an individual, and no personal information will be stored.
 
 
 ### User tracking
 
 Skadi can be configured to track visits using the logged-in user's ID. The user's visits will be linked to the user model once consent has been granted:
-```
-# In a controller
-skadi.user_consent!(true)
 
+```ruby
+# In a controller action
+skadi.user_consent!(true)
+```
+```javascript
 // On the front end
 window.skadi.consent({user: true})
 ```
 
 When the `track_users` configuration option is enabled, Skadi will automatically start tracking visits using the user's ID. You should only enable this if you already have consent to track _all users_.
+
 ```ruby
 Skadi.configure do |config|
   config.track_users = true
@@ -209,46 +219,123 @@ end
 ```
 
 User tracking consent can be revoked, even when `track_users` is enabled. On revocation, the current user's id is removed from the current visit and all existing visits in the database:
-```
-# In a controller
-skadi.user_consent!(false)
 
+```ruby
+# In a controller action
+skadi.user_consent!(false)
+```
+```javascript
 // On the front end
 window.skadi.consent({user: false})
 ```
 
+The user's consent is stored in the necessary `skadi_track_user` cookie.
+
+
+### Cookie summary
+
+Skadi sets the following cookies. Each has a lifetime of one year, renewed on each visit.
+
+| Cookie              | Value  | Type      | Description                                                                                                                                             |
+|---------------------|--------|-----------|---------------------------------------------------------------------------------------------------------------------------------------------------------|
+| skadi_id            | uuid   | Analytics | Set to a unique UUID when the user consents to cookie tracking. If omitted, their preference is assumed to be not tracked by cookies.                   |
+| skadi_anonymity_set | 1 or 0 | Necessary | Stores the user's consent preference to track them by anonymity set. If omitted, their preference defaults to `Skadi.configuration.use_anonymity_sets`. |
+| skadi_track_user    | 1 or 0 | Necessary | Stores the user's consent preference to track them by their user id. If omitted, their preference defaults to `Skadi.configuration.track_users`.        |
+
 
 ## API
+
+### skadi.visit
+
+In a controller, `skadi.visit` accesses the current visit model. `skadi.new_visit?` is true when the visit has been created in the current request. Note that `skadi.visit` can sometimes be `nil` if there is no tracking method, no UTM parameters, and no external referrer.
+
+#### Visit schema
+
+| Field                                                                   | Type        | Description                                                                                                                                                                                                                                         |
+|-------------------------------------------------------------------------|-------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| visit_token                                                             | uuid        | A unique UUID for this visit, sent to the frontend to identify this visit.                                                                                                                                                                          |
+| tracking_token                                                          | uuid        | A UUID tracking the user across multiple visits: if cookies_enabled is true, then this will be the token stored in the user's cookie. Otherwise, it will either be the anonymity set UUID or NULL if the user isn't tracked across multiple visits. |
+| user_id                                                                 | foreign key | The ID of the authenticated user, if they have consented.                                                                                                                                                                                           |
+| referrer                                                                | string      | The HTTP_REFERER of the user's first request. Note that URL parameters are removed unless whitelisted.                                                                                                                                              |
+| landing_page                                                            | string      | The URL of the first page the user lands on.                                                                                                                                                                                                        |
+| utm_source<br/>utm_medium<br/>utm_term<br/>utm_content<br/>utm_campaign | string      | The UTM query parameters sent on the user's first request.                                                                                                                                                                                          |
+| verified                                                                | boolean     | Whether at least one view has been verified (that is, a second factor beacon from the frontend has been received).                                                                                                                                  |
+| cookies_enabled                                                         | boolean     | Whether the user has consented to cookie tracking.                                                                                                                                                                                                  |
+
+
+
+### skadi.view
+
+In a controller, `skadi.view` accesses the current view model. Unlike visits, `skadi.view` will always return a model unless tracking is disabled for the action. Any changes you make to the view will be saved after the action completes.
+
+When performing A/B testing, the version of the view can be set in the controller:
+
+```ruby
+# In a controller action
+skadi.view.version = "A"
+```
+
+If the current view's path has sensitive information, e.g. a password reset link with a token, the path can be overwritten. This redacts the view only; the visit's `landing_page` and view's `exit_page` can still contain the full path.
+
+```ruby
+# In a controller action
+skadi.view.path = "/password-reset/<redacted>"
+```
+
+#### View schema
+
+| Field        | Type        | Description                                                                                                                                 |
+|--------------|-------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| visit_id     | foreign key | The visit this view is linked to.                                                                                                           |
+| view_token   | string      | A unique UUID for this view, sent to the frontend to identify this view.                                                                    |
+| controller   | string      | The name of the controller processing the request.                                                                                          |
+| action       | string      | The name of the action in the controller.                                                                                                   |
+| verb         | string      | The HTTP verb of the request (GET, POST, etc.).                                                                                             |
+| path         | string      | The request's path. Always starts with a leading slash unless `Skadi.configuration.store_domain_in_views` is enabled.                       |
+| query_params | json        | The query parameters passed with the request. Note that this is passed through the query parameter whitelist, if enabled.                   |
+| exit_page    | string      | The last link the user clicked on in the page.                                                                                              |
+| verified     | boolean     | Whether Skadi has received a confirmation from the frontend for this view. This can help rule out some views from bots or prefetched links. |
+| version      | string      | Placeholder for a version string for the view, which can be used for A/B testing.                                                           |
+
 
 ### skadi.event
 
 Creates a new event and optionally links it to the current view and visit.
 
-```
-# In a controller
+```ruby
+# In a controller action
 skadi.event(name, properties = {}, sensitive: false)
-
-
+```
+```javascript
 // On the front end
 window.skadi.event(name, properties = {}, sensitive = false)
 ```
 
-| Parameter  | Type    | Description                                                                                                                                                                      |
-|------------|---------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| name       | string  | The name of the event.                                                                                                                                                           |
-| properties | hash    | Optional. A string-keyed hash containing arbitrary data to be linked with the event.                                                                                             |
-| sensitive  | boolean | Optional. Whether the event contains sensitive data. Events marked as sensitive will not be linked to a view or visit, isolating the sensitive data. |
+| Parameter  | Type    | Description                                                                                                                                                                                |
+|------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| name       | string  | The name of the event.                                                                                                                                                                     |
+| properties | hash    | Optional. A string-keyed hash containing arbitrary data to be linked with the event.                                                                                                       |
+| sensitive  | boolean | Optional. Whether the event contains sensitive data. Events marked as sensitive will not be linked to a view or visit, and their created at timestamp will be set to the start of the day. |
+
+#### Event schema
+
+| Field      | Type        | Description                                                                    |
+|------------|-------------|--------------------------------------------------------------------------------|
+| visit_id   | foreign key | The visit this event is linked to. Null if this event was marked as sensitive. |
+| view_id    | foreign key | The view this event is linked to. Null if this event was marked as sensitive.   |
+| name       | string      | The name given to the event                                                    |
+| properties | json        | Additional data attached to the event                                          |
 
 
 ### skadi.demographic
 
 Increments a demographic bucket for a given name and value.
 
-```
-# In a controller
+```ruby
+# In a controller action
 skadi.demographic(name, value, action_specific: false)
-
-
+```
+```javascript
 // On the front end
 window.skadi.demographic(name, value, actionSpecific = false)
 ```
@@ -259,16 +346,56 @@ window.skadi.demographic(name, value, actionSpecific = false)
 | value           | string  | The value bucket for the demographic.                                                                                                |
 | action_specific | boolean | Optional. Whether the demographic should be scoped to the current action, e.g. FCP for a page, or unscoped, e.g. the user's browser. |
 
+#### Demographic schema
+
+| Field       | Type    | Description                                                                                                                                                |
+|-------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| uri         | string  | The URI of the page this demographic is for. If null, this demographic is global and not linked to a page. Uses Rails' `request.route_uri_pattern` method. |
+| name        | string  | The name of the demographic.                                                                                                                               |
+| value       | string  | The value bucket for the demographic.                                                                                                                      |
+| recorded_on | date    | The date this demographic was created or incremented on.                                                                                                   |
+| count       | integer | The number of times this name and value was seen.                                                                                                          |
+
+
+### skadi.consent
+
+Sets the consent preferences for the user.
+
+```ruby
+# In a controller action
+skadi.consent(cookie: true, anonymity_set: false, user: true)
+```
+```javascript
+// On the front end
+window.skadi.consent({cookie: true, anonymity_set: false, user: true})
+```
+
+| Parameter     | Type    | Description                                                                                                                                |
+|---------------|---------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| anonymity_set | boolean | Optional. Sets the user's preference for tracking by anonymity set. When revoked, anonymises all visits using their current anonymity set. |
+| cookie        | boolean | Optional. Sets the user's preference for tracking by cookies. When revoked, deletes the `skadi_id` cookie.                                 |
+| user          | boolean | Optional. Sets the user's preference for tracking by their user account. When revoked, de-links all visits from their user account.        |
+
+#### Consent schema
+
+Consent is stored in the `skadi_visits` table as follows:
+
+| Consent       | SQL                                                                                |
+|---------------|------------------------------------------------------------------------------------|
+| cookie        | `skadi_visits.cookies_enabled = true`                                              |
+| anonymity_set | `skadi_visits.tracking_token IS NOT NULL AND skadi_visits.cookies_enabled = false` |
+| user          | `skadi_visits.user_id IS NOT NULL`                                                 |
+
+
 ## Configuration
 
-> **Todo:**  
-> add configuration details
+See the [default initializer](lib/generators/skadi/install/templates/skadi_initializer.rb) or Skadi's [Configuration class](lib/skadi/configuration.rb) for all options and their defaults.
 
 
+## Limitations
+
+* Events marked sensitive are not linked to a view or visit, and their timestamp is set to the start of the day. However, they still use sequential ids, so their position relative to other events can reveal roughly when they were created, especially if a sensitive and non-sensitive event are created in the same request.
+* The daily pepper used for anonymity sets is stored in `Rails.cache` and discarded when it expires. A shared store (SolidCache, Redis or Memcached) is required. NullStore disables anonymity sets, and MemoryStore breaks the grouping when Rails runs across multiple processes or servers. Skadi logs a warning at boot in both cases.
 
 
-## Todo
-
-* Document how to redact the current view path if it contains PII, e.g. paths like `/password-reset/<private token>`
-* Document sequential events can still be re-derived based on `id`
-* Document cache storage/TTL requirements or supply a job to clear the cache
+[the UK ICO's 'simple and free' means to object]: https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/#statistical
