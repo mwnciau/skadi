@@ -7,32 +7,33 @@ module Skadi
     def skadi_tag(type = :inline)
       return if skadi.do_not_track? || skadi.view.nil?
 
-      tag_attributes = {
-        data: {
-          uri: request.route_uri_pattern,
-          endpoint: Skadi::Engine.routes.url_helpers.tracking_endpoint_path,
-          view: skadi.view.token,
-        },
-        nonce: content_security_policy_nonce,
+      meta_data = {
+        uri: request.route_uri_pattern,
+        endpoint: Skadi::Engine.routes.url_helpers.tracking_endpoint_path,
+        view: skadi.view.token,
       }
-      tag_attributes[:data][:visit] = "1" if skadi.new_visit?
+      meta_data[:visit] = "1" if skadi.new_visit?
 
-      case type
+      meta_tag = tag.meta(name: "skadi", data: meta_data)
+
+      script_tag = case type
         when :route
           content_tag("script", "", {
             src: Skadi::Engine.routes.url_helpers.tracking_script_path(v: Skadi::VERSION),
-            **tag_attributes,
+            nonce: content_security_policy_nonce,
           })
         when :inline
           self.skadi_script_src ||= Engine.root.join("app", "assets", "builds", "skadi.js").read.html_safe
           content_tag(
             "script",
             skadi_script_src,
-            tag_attributes,
+            nonce: content_security_policy_nonce,
           )
         else
           raise InvalidSkadiTagType.new("Invalid type given to skadi_tag. Expecting :route, :inline, but got :#{type}.")
       end
+
+      return meta_tag + script_tag
     end
   end
 end

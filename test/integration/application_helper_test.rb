@@ -39,14 +39,16 @@ module Skadi::Integration
     end
 
     private def generic_tests(tag_src)
-      tag = Nokogiri::HTML.fragment(tag_src).children.first
-      tag_name = tag.name
-      tag_attributes = tag.attributes.transform_values(&:value)
+      meta, tag = Nokogiri::HTML.fragment(tag_src).children
+      meta_attributes = meta.attributes.transform_values(&:value)
 
-      assert_equal "script", tag_name
-      assert_equal "/skadi/", tag_attributes["data-endpoint"]
-      assert_equal @view.token, tag_attributes["data-view"]
-      assert_equal "12345-this-is-a-nonce", tag_attributes["nonce"]
+      assert_equal "meta", meta.name
+      assert_equal "skadi", meta_attributes["name"]
+      assert_equal "/skadi/", meta_attributes["data-endpoint"]
+      assert_equal @view.token, meta_attributes["data-view"]
+
+      assert_equal "script", tag.name
+      assert_equal "12345-this-is-a-nonce", tag.attributes["nonce"].value
 
       tag
     end
@@ -74,6 +76,16 @@ module Skadi::Integration
 
       assert_equal 0, tag.inner_html.length
       assert_equal "/skadi/skadi.js?v=#{Skadi::VERSION}", tag.attributes["src"].value
+    end
+
+    test "meta tag flags new visits" do
+      refute_match "data-visit", skadi_tag
+
+      @dummy.skadi.new_visit = true
+
+      meta = Nokogiri::HTML.fragment(skadi_tag).children.first
+
+      assert_equal "1", meta.attributes["data-visit"].value
     end
 
     test "invalid type" do

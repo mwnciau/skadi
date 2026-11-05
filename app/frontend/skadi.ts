@@ -50,10 +50,7 @@ type SkadiEvent = {
   sensitive: boolean;
 };
 
-const options: SkadiOptions = {
-  // @ts-expect-error currentScript is not null because we control how this script is included
-  ...(_document.currentScript.dataset as SkadiOptions),
-};
+const options = { ...(_document.querySelector("meta[name=skadi]") as HTMLMetaElement).dataset } as SkadiOptions;
 
 const queueRequest = () => {
   requestTimeout ??= setTimeout(sendRequest, 500);
