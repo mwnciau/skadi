@@ -15,7 +15,7 @@ type Consent = {
 // biome-ignore lint/correctness/noUnusedVariables: this is actually used, but hidden by the weird window variable
 interface Window {
   skadi?: {
-    event: (name: string, properties: Record<string, unknown>) => void;
+    event: (name: string, properties: Record<string, unknown>, sensitive: boolean) => void;
     demographic: (name: string, value: string, isPageSpecific: boolean) => void;
     consent: (newConsent: Consent) => void;
   };
