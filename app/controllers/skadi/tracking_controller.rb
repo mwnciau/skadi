@@ -63,17 +63,11 @@ module Skadi
     private def handle_consent(consent)
       return unless consent.is_a?(Hash)
 
-      if consent["cookie"] == true || consent["cookie"] == false
-        skadi.cookie_consent!(consent["cookie"])
-      end
-
-      if consent["anonymity_set"] == true || consent["anonymity_set"] == false
-        skadi.anonymity_set_consent!(consent["anonymity_set"])
-      end
-
-      if consent["user"] == true || consent["user"] == false
-        skadi.user_consent!(consent["user"])
-      end
+      skadi.consent(
+        anonymity_set: consent["anonymity_set"],
+        cookie: consent["cookie"],
+        user: consent["user"],
+      )
     end
 
     private def handle_events(events)
