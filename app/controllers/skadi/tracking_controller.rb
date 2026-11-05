@@ -82,7 +82,7 @@ module Skadi
         next unless event["name"].is_a?(String) && event["name"].present?
         next unless event["properties"].is_a?(Hash)
 
-        skadi.event(event["name"], event["properties"], sensitive: event["sensitive"])
+        skadi.event(event["name"], event["properties"], sensitive: event["sensitive"] == true)
       end
     end
 
