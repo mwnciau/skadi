@@ -26,6 +26,7 @@ let consent: Consent = {};
 // The minifier doesn't automatically shorten these variables, so we make a local variable to force it to
 const _window = window;
 const _document = document;
+const _addEventListener = _window.addEventListener;
 
 type SkadiOptions = {
   // The URI for the current page to be appended to view-specific demographic data
@@ -34,8 +35,6 @@ type SkadiOptions = {
   endpoint: string;
   // The view's view_token
   view: string;
-  // Whether to send visit demographics
-  visit?: "1" | null;
 };
 
 type SkadiDemographic = {
@@ -139,14 +138,7 @@ new PerformanceObserver((entryList, observer) => {
   }
 }).observe({ type: "paint", buffered: true });
 
-_window.addEventListener("load", () => {
-  if (options.visit === "1") {
-    addDemographic("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
-    addDemographic("Locale", Intl.NumberFormat().resolvedOptions().locale);
-    addDemographic("Screen size", `${_window.innerWidth}x${_window.innerHeight}`);
-    addDemographic("Input device", _window.matchMedia("(pointer: fine)").matches ? "mouse" : "touch");
-  }
-
+_addEventListener("load", () => {
   // Always send a beacon on page load to send the FCP and also verify the view
   queueRequest();
 });
@@ -164,7 +156,7 @@ _document.addEventListener("click", (event: MouseEvent) => {
   }
 });
 
-_window.addEventListener("pagehide", () => {
+_addEventListener("pagehide", () => {
   addDemographic("LCP", bucketise(largestContentfulPaint, [1500, 2500, 4000, 6000]), true);
 
   // Flags that the page is unloading so the beacon sends the exit page
@@ -172,7 +164,7 @@ _window.addEventListener("pagehide", () => {
   sendRequest();
 });
 
-_window.addEventListener("visibilitychange", () => {
+_addEventListener("visibilitychange", () => {
   // Ensure any queued beacon is sent immediately if the user switches tab
   if (requestTimeout) {
     sendRequest();

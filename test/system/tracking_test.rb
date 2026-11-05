@@ -2,6 +2,8 @@ require_relative "test_case"
 
 module System
   class TrackingTest < TestCase
+    VISIT_DEMOGRAPHICS = [ "Timezone", "Locale",  "Screen size", "Input device" ].freeze
+
     test "loading a page sends a beacon that verifies the view and records the paint timing" do
       visit system_home_path
 
@@ -15,7 +17,7 @@ module System
       visit system_home_path
       wait_for_verified_views(1)
 
-      wait_for { (["Timezone", "Locale",  "Screen size", "Input device" ] - demographic_names).empty? }
+      wait_for { (VISIT_DEMOGRAPHICS - demographic_names).empty? }
     end
 
     test "later views in the same visit do not repeat the visit demographics" do
@@ -102,6 +104,19 @@ module System
       views = wait_for_verified_views(2)
 
       assert_equal %w[/system/home /system/other], views.map(&:path)
+    end
+
+    test "the route version of the tag loads the script from its URL and tracks the view" do
+      visit system_route_tag_path
+
+      assert_selector "script[src^='/skadi/skadi.js']", visible: :all
+      refute_includes page.html, "navigator.sendBeacon"
+
+      view = wait_for_verified_views(1).first
+
+      assert_equal "/system/route_tag", view.path
+      wait_for { demographic_names.include?("FCP") }
+      wait_for { (VISIT_DEMOGRAPHICS - demographic_names).empty? }
     end
   end
 end

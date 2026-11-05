@@ -4,7 +4,7 @@
     <title>Skadi system test</title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <script src="<%= system_turbo_js_path %>" defer></script>
-    <%= skadi_tag %>
+    <%= skadi_tag(@skadi_tag_type || :inline) %>
   </head>
   <body>
     <%= yield %>

@@ -11,6 +11,12 @@ class SystemController < ApplicationController
   def other
   end
 
+  # Renders the tracking script from its route instead of inlining it
+  def route_tag
+    @skadi_tag_type = :route
+    render :home
+  end
+
   def turbo_js
     send_file Turbo::Engine.root.join("app/assets/javascripts/turbo.min.js"), type: "text/javascript", disposition: "inline"
   end

@@ -78,16 +78,6 @@ module Skadi::Integration
       assert_equal "/skadi/skadi.js?v=#{Skadi::VERSION}", tag.attributes["src"].value
     end
 
-    test "meta tag flags new visits" do
-      refute_match "data-visit", skadi_tag
-
-      @dummy.skadi.new_visit = true
-
-      meta = Nokogiri::HTML.fragment(skadi_tag).children.first
-
-      assert_equal "1", meta.attributes["data-visit"].value
-    end
-
     test "invalid type" do
       assert_raises Skadi::ApplicationHelper::InvalidSkadiTagType do
         skadi_tag(:invalid)

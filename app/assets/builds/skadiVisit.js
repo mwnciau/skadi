@@ -1,0 +1,1 @@
+window.addEventListener(`load`,()=>{let e=window.skadi;e?.demographic(`Timezone`,Intl.DateTimeFormat().resolvedOptions().timeZone),e?.demographic(`Locale`,Intl.NumberFormat().resolvedOptions().locale),e?.demographic(`Screen size`,`${window.innerWidth}x${window.innerHeight}`),e?.demographic(`Input device`,window.matchMedia(`(pointer: fine)`).matches?`mouse`:`touch`)});
