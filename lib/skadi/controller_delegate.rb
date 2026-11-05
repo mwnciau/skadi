@@ -164,9 +164,10 @@ module Skadi
     # @param [TrueClass, FalseClass, nil] cookie
     # @param [TrueClass, FalseClass, nil] user
     def consent(anonymity_set: nil, cookie: nil, user: nil)
-      anonymity_set_consent!(anonymity_set) unless anonymity_set.nil?
-      cookie_consent!(cookie) unless cookie.nil?
-      user_consent!(user) unless user.nil?
+      # Only make changes for explicitly set consents. Ignores nil or invalid content.
+      anonymity_set_consent!(anonymity_set) if anonymity_set == true || anonymity_set == false
+      cookie_consent!(cookie) if cookie == true || cookie == false
+      user_consent!(user) if user == true || user == false
     end
 
     # Set consent for tracking by anonymity set

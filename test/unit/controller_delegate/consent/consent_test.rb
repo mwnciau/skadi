@@ -32,6 +32,16 @@ module Skadi::Unit
           skadi.consent
         end
 
+        test "consent with non-boolean values does not change consent" do
+          skadi.expects(:anonymity_set_consent!).never
+          skadi.expects(:cookie_consent!).never
+          skadi.expects(:user_consent!).never
+
+          [1, 0, "true", "false", :true, :false, "1", "0", Class].each do |it|
+            skadi.consent(anonymity_set: it, cookie: it, user: it)
+          end
+        end
+
         test "consent with mixed values" do
           skadi.expects(:anonymity_set_consent!).with(false).once
           skadi.expects(:cookie_consent!).never

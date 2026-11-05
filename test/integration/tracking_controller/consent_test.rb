@@ -149,6 +149,7 @@ module Skadi::Integration
           { consent: 1 },
           { consent: { consent: true } },
           { consent: [ true ] },
+          { consent: { user: "true", anonymity_set: 1, cookie: "0" } },
         ].each do |invalid_params|
           post skadi.tracking_endpoint_path, params: { view: view.token, **invalid_params }, as: :json
 
