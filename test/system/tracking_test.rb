@@ -1,0 +1,107 @@
+require_relative "test_case"
+
+module System
+  class TrackingTest < TestCase
+    test "loading a page sends a beacon that verifies the view and records the paint timing" do
+      visit system_home_path
+
+      view = wait_for_verified_views(1).first
+
+      assert_equal "/system/home", view.path
+      wait_for { demographic_names.include?("FCP") }
+    end
+
+    test "the first view of a visit records the visit demographics" do
+      visit system_home_path
+      wait_for_verified_views(1)
+
+      wait_for { (["Timezone", "Locale",  "Screen size", "Input device" ] - demographic_names).empty? }
+    end
+
+    test "later views in the same visit do not repeat the visit demographics" do
+      visit system_home_path
+      wait_for { Skadi::Demographic.where(name: "FCP").sum(:count) == 1 }
+
+      visit system_other_path
+      wait_for { Skadi::Demographic.where(name: "FCP").sum(:count) == 2 }
+
+      assert_equal 1, Skadi::Demographic.where(name: "Timezone").sum(:count)
+    end
+
+    test "events and demographics sent from window.skadi are stored" do
+      visit system_home_path
+      wait_for_verified_views(1)
+
+      page.execute_script(<<~JS)
+        window.skadi.event("clicked", { button: "signup" });
+        window.skadi.demographic("Plan", "free");
+      JS
+
+      wait_for { Skadi::Event.exists?(name: "clicked") }
+      wait_for { Skadi::Demographic.exists?(name: "Plan", value: "free") }
+
+      event = Skadi::Event.first
+      assert_equal "clicked", event.name
+      assert_equal({ "button" => "signup" }, event.properties)
+      refute_nil event.view
+
+      demographic = Skadi::Demographic.where(name: "Plan").first
+      assert_equal "free", demographic.value
+      assert_equal 1, demographic.count
+      assert_equal "", demographic.uri
+    end
+
+    test "sensitive events and action-specific demographics sent from window.skadi are stored" do
+      visit system_home_path
+      wait_for_verified_views(1)
+
+      page.execute_script(<<~JS)
+        window.skadi.event("clicked", { button: "signup" }, true);
+        window.skadi.demographic("Plan", "free", true);
+      JS
+
+      wait_for { Skadi::Event.exists?(name: "clicked") }
+      wait_for { Skadi::Demographic.exists?(name: "Plan", value: "free") }
+
+      event = Skadi::Event.first
+      assert_equal "clicked", event.name
+      assert_equal({ "button" => "signup" }, event.properties)
+      assert_nil event.view
+
+      demographic = Skadi::Demographic.where(name: "Plan").first
+      assert_equal "free", demographic.value
+      assert_equal 1, demographic.count
+      refute_equal "", demographic.uri
+    end
+
+    test "window.skadi.consent is sent to the server" do
+      visit system_home_path
+      wait_for_verified_views(1)
+
+      page.execute_script(<<~JS)
+        window.skadi.consent({ cookie: true })
+      JS
+
+      wait_for { Skadi::Visit.where(cookies_enabled: true).exists? }
+    end
+
+    test "clicking an internal link records it as the exit page" do
+      visit system_home_path
+      wait_for_verified_views(1)
+
+      click_link "External page"
+
+      wait_for { verified_views.where.not(exit_page: nil).exists? }
+    end
+
+    test "a Turbo Drive navigation records a new view" do
+      visit system_home_path
+      wait_for_verified_views(1)
+
+      click_link "Other page"
+      views = wait_for_verified_views(2)
+
+      assert_equal %w[/system/home /system/other], views.map(&:path)
+    end
+  end
+end

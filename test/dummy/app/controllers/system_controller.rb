@@ -1,0 +1,17 @@
+# Pages used by the system tests. They are served offline so the browser has no external requests.
+class SystemController < ApplicationController
+  layout "system"
+
+  # Serving turbo.min.js as a script would otherwise be rejected as a cross-origin JavaScript request
+  skip_after_action :verify_same_origin_request, only: :turbo_js
+
+  def home
+  end
+
+  def other
+  end
+
+  def turbo_js
+    send_file Turbo::Engine.root.join("app/assets/javascripts/turbo.min.js"), type: "text/javascript", disposition: "inline"
+  end
+end
