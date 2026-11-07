@@ -6,6 +6,7 @@ class SystemController < ApplicationController
   skip_after_action :verify_same_origin_request, only: :turbo_js
 
   def home
+    @use_turbo = params[:use_turbo] == "1"
   end
 
   def other
@@ -18,6 +19,7 @@ class SystemController < ApplicationController
   end
 
   def turbo_js
+    do_not_track!
     send_file Turbo::Engine.root.join("app/assets/javascripts/turbo.min.js"), type: "text/javascript", disposition: "inline"
   end
 end

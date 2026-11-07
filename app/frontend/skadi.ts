@@ -1,17 +1,3 @@
-// Define these non-constant variables first so the minifier can group all the consts together
-let demographics: SkadiDemographic[] = [];
-let events: SkadiEvent[] = [];
-let largestContentfulPaint: number = -1;
-let requestTimeout: number | null | undefined;
-let exitPage: string | undefined;
-let useExitPage: boolean = false;
-
-type Consent = {
-  cookie?: boolean;
-  anonymity_set?: boolean;
-  user?: boolean;
-};
-
 // biome-ignore lint/correctness/noUnusedVariables: this is actually used, but hidden by the weird window variable
 interface Window {
   skadi?: {
@@ -21,12 +7,11 @@ interface Window {
   };
 }
 
-let consent: Consent = {};
-
-// The minifier doesn't automatically shorten these variables, so we make a local variable to force it to
-const _window = window;
-const _document = document;
-const _addEventListener = _window.addEventListener;
+type Consent = {
+  cookie?: boolean;
+  anonymity_set?: boolean;
+  user?: boolean;
+};
 
 type SkadiOptions = {
   // The URI for the current page to be appended to view-specific demographic data
@@ -46,16 +31,35 @@ type SkadiDemographic = {
 type SkadiEvent = {
   name: string;
   properties: Record<string, unknown>;
-  sensitive: boolean;
+  sensitive: boolean | undefined;
 };
 
-const options = (_document.querySelector("meta[name=skadi]") as HTMLMetaElement).dataset as SkadiOptions;
+// Define these non-constant variables first so the minifier can group all the consts together
+let demographics: SkadiDemographic[] = [];
+let events: SkadiEvent[] = [];
+let largestContentfulPaint: number = -1;
+let requestTimeout: number | null | undefined;
+let exitPage: string | undefined;
+let options: SkadiOptions;
+let turboLoaded: boolean | undefined;
+
+let consent: Consent = {};
+
+// The minifier doesn't automatically shorten these variables, so we make a local variable to force it to
+const _window = window;
+const _document = document;
+const _addEventListener = _window.addEventListener;
+
+const setOptions = () => {
+  options = (_document.querySelector("meta[name=skadi]") as HTMLMetaElement).dataset as SkadiOptions;
+};
+setOptions();
 
 const queueRequest = () => {
   requestTimeout ??= setTimeout(sendRequest, 500);
 };
 
-const sendRequest = () => {
+const sendRequest = (useExitPage = false) => {
   if (requestTimeout) {
     clearTimeout(requestTimeout);
     requestTimeout = null;
@@ -82,8 +86,6 @@ const sendRequest = () => {
     demographics = [];
     events = [];
     consent = {};
-
-    // Note: no need to set useExitPage here as it is only set as the page is being unloaded.
   }
 };
 
@@ -140,6 +142,19 @@ observe("largest-contentful-paint");
 // Always send a beacon on page load to send the FCP and also verify the view
 _addEventListener("load", queueRequest);
 
+_addEventListener("turbo:load", () => {
+  if (!turboLoaded) {
+    turboLoaded = true;
+    return;
+  }
+
+  sendRequest(true);
+  exitPage = undefined;
+
+  setOptions();
+  queueRequest();
+});
+
 // Track clicks to detect when the user leaves the page
 _document.addEventListener("click", (event: MouseEvent) => {
   const link = (event.target as Element | null)?.closest("a");
@@ -154,11 +169,11 @@ _document.addEventListener("click", (event: MouseEvent) => {
 });
 
 _addEventListener("pagehide", () => {
-  addDemographic("LCP", bucketise(largestContentfulPaint, [1500, 2500, 4000, 6000]), true);
+  if (!turboLoaded) {
+    addDemographic("LCP", bucketise(largestContentfulPaint, [1500, 2500, 4000, 6000]), true);
+  }
 
-  // Flags that the page is unloading so the beacon sends the exit page
-  useExitPage = true;
-  sendRequest();
+  sendRequest(true);
 });
 
 _addEventListener("visibilitychange", () => {
@@ -169,11 +184,11 @@ _addEventListener("visibilitychange", () => {
 });
 
 _window.skadi = {
-  event: (name: string, properties: Record<string, unknown> = {}, sensitive: boolean) => {
+  event: (name: string, properties: Record<string, unknown> = {}, sensitive: boolean | undefined) => {
     events.push({ name, properties, sensitive });
     queueRequest();
   },
-  demographic: (name: string, value: string, actionSpecific: boolean) => {
+  demographic: (name: string, value: string, actionSpecific: boolean | undefined) => {
     addDemographic(name, value, actionSpecific);
     queueRequest();
   },

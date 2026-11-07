@@ -25,12 +25,23 @@ module Skadi
           skadi_script + skadi_visit_script
         when :inline
           self.skadi_script_src ||= Engine.root.join("app", "assets", "builds", "skadi.js").read.html_safe
-          self.skadi_visit_script_src ||= Engine.root.join("app", "assets", "builds", "skadiVisit.js").read.html_safe
-          content_tag(
+
+          skadi_script = content_tag(
             "script",
-            skadi_script_src + (skadi.new_visit? ? skadi_visit_script_src : ""),
+            skadi_script_src,
             nonce: content_security_policy_nonce,
           )
+
+          if skadi.new_visit?
+            self.skadi_visit_script_src ||= Engine.root.join("app", "assets", "builds", "skadiVisit.js").read.html_safe
+            skadi_visit_script = content_tag(
+              "script",
+              skadi_visit_script_src,
+              nonce: content_security_policy_nonce,
+            )
+          end
+
+          skadi_script + skadi_visit_script
         else
           raise InvalidSkadiTagType.new("Invalid type given to skadi_tag. Expecting :route, :inline, but got :#{type}.")
       end

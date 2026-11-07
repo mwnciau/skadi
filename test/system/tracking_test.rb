@@ -97,13 +97,20 @@ module System
     end
 
     test "a Turbo Drive navigation records a new view" do
-      visit system_home_path
+      visit system_home_path(use_turbo: "1")
       wait_for_verified_views(1)
+      page.execute_script("window.__turboMarker = true")
 
       click_link "Other page"
       views = wait_for_verified_views(2)
 
-      assert_equal %w[/system/home /system/other], views.map(&:path)
+      # Ensure variable still exists indicating turbo actually loaded
+      assert page.evaluate_script("window.__turboMarker === true"), "expected a Turbo visit, got a full page load"
+
+      assert_equal "/system/home", views[0].path
+      assert_equal "/system/other", views[0].exit_page
+      assert_equal "/system/other", views[1].path
+      assert_nil views[1].exit_page
     end
 
     test "the route version of the tag loads the script from its URL and tracks the view" do
