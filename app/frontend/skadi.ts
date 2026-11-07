@@ -49,7 +49,7 @@ type SkadiEvent = {
   sensitive: boolean;
 };
 
-const options = { ...(_document.querySelector("meta[name=skadi]") as HTMLMetaElement).dataset } as SkadiOptions;
+const options = (_document.querySelector("meta[name=skadi]") as HTMLMetaElement).dataset as SkadiOptions;
 
 const queueRequest = () => {
   requestTimeout ??= setTimeout(sendRequest, 500);
@@ -120,28 +120,25 @@ const addDemographic = (name: string, value: string | boolean | null, actionSpec
   demographics.push(demographic);
 };
 
-// The largest contentful paint is triggered multiple times during a page load, so we need to use the Observer API to keep track of each LCP as the page loads.
-new PerformanceObserver((entryList) => {
-  const entries = entryList.getEntries();
-  const lastEntry = entries.at(-1);
-  if (lastEntry) {
-    largestContentfulPaint = lastEntry.startTime;
+const observer = new PerformanceObserver((entryList) => {
+  for (const entry of entryList.getEntries()) {
+    if (entry.entryType === "paint") {
+      if (entry.name === "first-contentful-paint") {
+        addDemographic("FCP", bucketise(entry.startTime, [1000, 1800, 3000, 4500]), true);
+      }
+    } else {
+      // The largest contentful paint is triggered multiple times during a page load, so we keep the latest. Entries are sorted by start time.
+      largestContentfulPaint = entry.startTime;
+    }
   }
-}).observe({ type: `largest-contentful-paint`, buffered: true });
-
-new PerformanceObserver((entryList, observer) => {
-  const paintTiming = entryList.getEntriesByName(`first-contentful-paint`)[0];
-
-  if (paintTiming) {
-    addDemographic("FCP", bucketise(paintTiming.startTime, [1000, 1800, 3000, 4500]), true);
-    observer.disconnect();
-  }
-}).observe({ type: "paint", buffered: true });
-
-_addEventListener("load", () => {
-  // Always send a beacon on page load to send the FCP and also verify the view
-  queueRequest();
 });
+
+const observe = (type: string) => observer.observe({ type, buffered: true });
+observe("paint");
+observe("largest-contentful-paint");
+
+// Always send a beacon on page load to send the FCP and also verify the view
+_addEventListener("load", queueRequest);
 
 // Track clicks to detect when the user leaves the page
 _document.addEventListener("click", (event: MouseEvent) => {
@@ -172,11 +169,11 @@ _addEventListener("visibilitychange", () => {
 });
 
 _window.skadi = {
-  event: (name: string, properties: Record<string, unknown> = {}, sensitive: boolean = false) => {
+  event: (name: string, properties: Record<string, unknown> = {}, sensitive: boolean) => {
     events.push({ name, properties, sensitive });
     queueRequest();
   },
-  demographic: (name: string, value: string, actionSpecific: boolean = false) => {
+  demographic: (name: string, value: string, actionSpecific: boolean) => {
     addDemographic(name, value, actionSpecific);
     queueRequest();
   },
