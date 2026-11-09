@@ -44,7 +44,7 @@ let exitPage: string | undefined;
 let options: SkadiOptions;
 let turboLoaded: boolean | undefined;
 
-let consent: Consent = {};
+let consent: Consent | undefined;
 
 // The minifier doesn't automatically shorten these variables, so we make a local variable to force it to
 const _window = window;
@@ -64,6 +64,10 @@ const sendRequest = (useExitPage = false) => {
   if (requestTimeout) {
     clearTimeout(requestTimeout);
     requestTimeout = null;
+  }
+
+  if (!options.view && !consent) {
+    return;
   }
 
   const result = navigator.sendBeacon(
@@ -87,16 +91,12 @@ const sendRequest = (useExitPage = false) => {
   if (result) {
     demographics = [];
     events = [];
-    consent = {};
+    consent = undefined;
   }
 };
 
 const toNext100 = (value: number): string | null => {
-  if (value <= 0) {
-    return null;
-  }
-
-  return `${Math.ceil(value / 100) * 100}ms`;
+  return value > 0 ? `${Math.ceil(value / 100) * 100}ms` : null;
 };
 
 const addDemographic = (name: string, value: string | boolean | null, actionSpecific: boolean = false) => {
@@ -130,10 +130,8 @@ const observe = (type: string) => observer.observe({ type, buffered: true });
 observe("paint");
 observe("largest-contentful-paint");
 
-// Send a beacon on tracked page load to send the FCP and also verify the view
-if (options.view) {
-  _addEventListener("load", queueRequest);
-}
+// Queue a beacon on page load to send the FCP and also verify the view
+_addEventListener("load", queueRequest);
 
 _addEventListener("turbo:load", () => {
   if (!turboLoaded) {
@@ -142,17 +140,13 @@ _addEventListener("turbo:load", () => {
   }
 
   // Send a final request for the previous page
-  if (options.view) {
-    sendRequest(true);
-  }
+  sendRequest(true);
 
   exitPage = undefined;
   setOptions();
 
-  // Send a beacon on load to verify the view if it is tracked
-  if (options.view) {
-    queueRequest();
-  }
+  // Queue a beacon to verify the new view if it is tracked
+  queueRequest();
 });
 
 // Track clicks to detect when the user leaves the page
@@ -169,7 +163,7 @@ _document.addEventListener("click", (event: MouseEvent) => {
 });
 
 _addEventListener("pagehide", () => {
-  if (!turboLoaded && options.view) {
+  if (!turboLoaded) {
     addDemographic("LCP", toNext100(largestContentfulPaint), true);
   }
 
