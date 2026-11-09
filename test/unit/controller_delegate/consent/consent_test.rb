@@ -11,7 +11,7 @@ module Skadi::Unit
         test "consent with all true" do
           skadi.expects(:anonymity_set_consent!).with(true).once
           skadi.expects(:cookie_consent!).with(true).once
-          skadi.expects(:user_consent!).with(true).once
+          skadi.expects(:user_consent!).with(true, user_id: nil).once
 
           skadi.consent(anonymity_set: true, cookie: true, user: true)
         end
@@ -19,7 +19,7 @@ module Skadi::Unit
         test "consent with all false" do
           skadi.expects(:anonymity_set_consent!).with(false).once
           skadi.expects(:cookie_consent!).with(false).once
-          skadi.expects(:user_consent!).with(false).once
+          skadi.expects(:user_consent!).with(false, user_id: nil).once
 
           skadi.consent(anonymity_set: false, cookie: false, user: false)
         end
@@ -37,7 +37,8 @@ module Skadi::Unit
           skadi.expects(:cookie_consent!).never
           skadi.expects(:user_consent!).never
 
-          [1, 0, "true", "false", :true, :false, "1", "0", Class].each do |it|
+          # rubocop:disable-next Lint/BooleanSymbol
+          [ 1, 0, "true", "false", :true, :false, "1", "0", Class ].each do |it|
             skadi.consent(anonymity_set: it, cookie: it, user: it)
           end
         end
@@ -45,7 +46,7 @@ module Skadi::Unit
         test "consent with mixed values" do
           skadi.expects(:anonymity_set_consent!).with(false).once
           skadi.expects(:cookie_consent!).never
-          skadi.expects(:user_consent!).with(true).once
+          skadi.expects(:user_consent!).with(true, user_id: nil).once
 
           skadi.consent(anonymity_set: false, cookie: nil, user: true)
         end

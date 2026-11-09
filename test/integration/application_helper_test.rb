@@ -9,7 +9,7 @@ module Skadi::Integration
   end
 
   class DummySkadi
-    attr_accessor :visit, :view, :new_visit, :do_not_track
+    attr_accessor :visit, :view, :new_visit, :do_not_track, :logged_in_user
 
     def initialize(visit, view)
       @visit = visit
@@ -84,15 +84,17 @@ module Skadi::Integration
       end
     end
 
-    test "do no track" do
+    test "do not track" do
       @dummy.skadi.visit = nil
       @dummy.skadi.view = nil
       @dummy.skadi.new_visit = false
       @dummy.skadi.do_not_track = true
+      @dummy.skadi.logged_in_user = create(:user)
 
       result = skadi_tag(:route)
 
-      assert_nil result
+      refute_match "data-view", result
+      assert_match "data-user", result
     end
   end
 end

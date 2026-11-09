@@ -19,7 +19,8 @@ type SkadiOptions = {
   // The URL to send data to
   endpoint: string;
   // The view's view_token
-  view: string;
+  view?: string;
+  user?: string;
 };
 
 type SkadiDemographic = {
@@ -51,7 +52,7 @@ const _document = document;
 const _addEventListener = _window.addEventListener;
 
 const setOptions = () => {
-  options = (_document.querySelector("meta[name=skadi]") as HTMLMetaElement).dataset as SkadiOptions;
+  options = ((_document.querySelector("meta[name=skadi]") as HTMLMetaElement)?.dataset ?? {}) as SkadiOptions;
 };
 setOptions();
 
@@ -71,6 +72,7 @@ const sendRequest = (useExitPage = false) => {
       [
         JSON.stringify({
           view: options.view,
+          user: options.user,
           demographics,
           events,
           consent,
@@ -94,11 +96,11 @@ const toNext100 = (value: number): string | null => {
     return null;
   }
 
-  return `${Math.ceil(value / 100) * 100}ms`
+  return `${Math.ceil(value / 100) * 100}ms`;
 };
 
 const addDemographic = (name: string, value: string | boolean | null, actionSpecific: boolean = false) => {
-  if (value === null) {
+  if (!options.view || value === null) {
     return;
   }
 
@@ -128,8 +130,10 @@ const observe = (type: string) => observer.observe({ type, buffered: true });
 observe("paint");
 observe("largest-contentful-paint");
 
-// Always send a beacon on page load to send the FCP and also verify the view
-_addEventListener("load", queueRequest);
+// Send a beacon on tracked page load to send the FCP and also verify the view
+if (options.view) {
+  _addEventListener("load", queueRequest);
+}
 
 _addEventListener("turbo:load", () => {
   if (!turboLoaded) {
@@ -137,11 +141,18 @@ _addEventListener("turbo:load", () => {
     return;
   }
 
-  sendRequest(true);
-  exitPage = undefined;
+  // Send a final request for the previous page
+  if (options.view) {
+    sendRequest(true);
+  }
 
+  exitPage = undefined;
   setOptions();
-  queueRequest();
+
+  // Send a beacon on load to verify the view if it is tracked
+  if (options.view) {
+    queueRequest();
+  }
 });
 
 // Track clicks to detect when the user leaves the page
@@ -158,7 +169,7 @@ _document.addEventListener("click", (event: MouseEvent) => {
 });
 
 _addEventListener("pagehide", () => {
-  if (!turboLoaded) {
+  if (!turboLoaded && options.view) {
     addDemographic("LCP", toNext100(largestContentfulPaint), true);
   }
 
@@ -174,8 +185,10 @@ _addEventListener("visibilitychange", () => {
 
 _window.skadi = {
   event: (name: string, properties: Record<string, unknown> = {}, sensitive: boolean | undefined) => {
-    events.push({ name, properties, sensitive });
-    queueRequest();
+    if (options.view) {
+      events.push({ name, properties, sensitive });
+      queueRequest();
+    }
   },
   demographic: (name: string, value: string, actionSpecific: boolean | undefined) => {
     addDemographic(name, value, actionSpecific);

@@ -52,6 +52,16 @@ module Skadi::Integration
         assert_equal 3, demographics.last.count
       end
 
+      test "ignores demographics without a view" do
+        post skadi.tracking_endpoint_path, params: { view: nil, demographics: [
+          { uri: "/pages/:id", name: "first-contentful-paint", value: "< 1000ms" },
+          { name: "browser", value: "Chrome" },
+        ] }, as: :json
+
+        assert_response :no_content
+        assert_equal 0, Skadi::Demographic.count
+      end
+
       test "ignores invalid demographics" do
         post skadi.tracking_endpoint_path, params: { view: @view_token, demographics: [
           {},

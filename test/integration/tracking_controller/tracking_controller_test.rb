@@ -3,6 +3,15 @@ require "integration/test_case"
 module Skadi::Integration
   module TrackingController
     class TrackingControllerTest < TestCase
+      SOME_CONTENT = {
+        events: [
+          { name: "my event", properties: {} },
+        ],
+        demographics: [
+          { name: "browser", value: "Chrome" },
+        ],
+      }
+
       test "verifies visit and view" do
         visit = create :visit
         view = create :view, visit: visit
@@ -23,49 +32,51 @@ module Skadi::Integration
         assert view.reload.verified?
       end
 
-      test "bad request when missing post data" do
+      test "missing post data" do
         post skadi.tracking_endpoint_path
 
-        assert_response :bad_request
+        assert_response :no_content
       end
 
-      test "bad request when empty post data" do
+      test "empty post data" do
         post skadi.tracking_endpoint_path, params: {}, as: :json
 
-        assert_response :bad_request
+        assert_response :no_content
       end
 
-      test "bad request when invalid view token" do
+      test "invalid view token" do
         [
           nil,
           123,
           true,
+          # The right format, but not matching a view
+          "00000000-0000-0000-0000-000000000000",
         ].each do |invalid_token|
-          post skadi.tracking_endpoint_path, params: { view: invalid_token }, as: :json
+          post skadi.tracking_endpoint_path, params: { view: invalid_token, **SOME_CONTENT }, as: :json
 
-          assert_response :bad_request
+          assert_response :no_content
+          assert_equal 0, Skadi::Event.count
+          assert_equal 0, Skadi::Demographic.count
         end
-      end
-
-      test "not found when non-existent view token" do
-        post skadi.tracking_endpoint_path, params: { view: "00000000-0000-0000-0000-000000000000" }, as: :json
-
-        assert_response :not_found
       end
 
       test "view token expires" do
         view = create :view, created_at: Time.current.change(hour: 9, min: 0, sec: 0)
 
         travel_to Time.current.change(hour: 10, min: 59, sec: 59) do
-          post skadi.tracking_endpoint_path, params: { view: view.token }, as: :json
+          post skadi.tracking_endpoint_path, params: { view: view.token, **SOME_CONTENT }, as: :json
 
           assert_response :no_content
+          assert_equal 1, Skadi::Event.count
+          assert_equal 1, Skadi::Demographic.count
         end
 
         travel_to Time.current.change(hour: 11, min: 0, sec: 0) do
-          post skadi.tracking_endpoint_path, params: { view: view.token }, as: :json
+          post skadi.tracking_endpoint_path, params: { view: view.token, **SOME_CONTENT }, as: :json
 
-          assert_response :gone
+          assert_response :no_content
+          assert_equal 1, Skadi::Event.count
+          assert_equal 1, Skadi::Demographic.count
         end
       end
 
@@ -74,15 +85,19 @@ module Skadi::Integration
         view = create :view, created_at: Time.current.change(hour: 9, min: 0, sec: 0)
 
         travel_to Time.current.change(hour: 12, min: 59, sec: 59) do
-          post skadi.tracking_endpoint_path, params: { view: view.token }, as: :json
+          post skadi.tracking_endpoint_path, params: { view: view.token, **SOME_CONTENT }, as: :json
 
           assert_response :no_content
+          assert_equal 1, Skadi::Event.count
+          assert_equal 1, Skadi::Demographic.count
         end
 
         travel_to Time.current.change(hour: 13, min: 0, sec: 0) do
-          post skadi.tracking_endpoint_path, params: { view: view.token }, as: :json
+          post skadi.tracking_endpoint_path, params: { view: view.token, **SOME_CONTENT }, as: :json
 
-          assert_response :gone
+          assert_response :no_content
+          assert_equal 1, Skadi::Event.count
+          assert_equal 1, Skadi::Demographic.count
         end
       end
 

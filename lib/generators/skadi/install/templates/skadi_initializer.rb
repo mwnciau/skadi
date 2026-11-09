@@ -32,6 +32,9 @@ Skadi.configure do |config|
   # config.dashboard_edit_controller_method = :skadi_dashboard_can_edit
   # config.dashboard_dangerously_use_sql_controller_method = :skadi_dashboard_can_dangerously_use_sql
 
+  # Method to call when the user is forbidden trying to view the dashboard. Can
+  # be used to redirect to an auth page. Falls back to `head :forbidden`.
+  # config.dashboard_forbidden_method = :redirect_to_auth
 
   # Add custom fields to the events table in the Skadi dashboard.
   # @see [Skadi::Schema]

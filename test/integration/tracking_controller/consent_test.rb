@@ -159,6 +159,86 @@ module Skadi::Integration
           assert_equal TRACKING_TOKEN, response.cookies["skadi_id"]
         end
       end
+
+      test "consent works without a view" do
+        post skadi.tracking_endpoint_path, params: { view: nil, consent: { anonymity_set: true, cookie: true, user: false } }, as: :json
+
+        assert_response :no_content
+
+        assert_equal "1", response.cookies["skadi_anonymity_set"]
+        assert_match UUID_REGEX, response.cookies["skadi_id"]
+        assert_equal "0", response.cookies["skadi_track_user"]
+      end
+
+      test "user opt out without a view" do
+        user = create :user
+
+        visit = create :visit, user: user
+        old_visit = create :visit, user: user
+
+        cookies["skadi_track_user"] = "1"
+        user_id = Rails.application.message_verifier(:skadi).generate(user.id, purpose: :consent, expires_in: 1.day)
+
+        log_in_as user
+        post skadi.tracking_endpoint_path, params: { view: nil, consent: { user: false }, user: user_id }, as: :json
+
+        assert_response :no_content
+        assert_equal "0", response.cookies["skadi_track_user"]
+
+        assert_nil visit.reload.user
+        assert_nil old_visit.reload.user
+      end
+
+      test "user opt with invalid user id is ignored" do
+        user = create :user
+        visit = create :visit, user: user
+
+        post skadi.tracking_endpoint_path, params: { view: nil, consent: { user: false }, user: user.id }, as: :json
+
+        assert_response :no_content
+        assert_equal "0", response.cookies["skadi_track_user"]
+
+        # The user ID wasn't signed so shouldn't be stripped from the visit
+        assert_equal user, visit.reload.user
+      end
+
+      test "anonymity set opt out without a view" do
+        # Let the code create the anonymity set so it matches the one calculated for the opt out request
+        cookies["skadi_anonymity_set"] = "1"
+        get tracked_action_path
+
+        visit = Skadi::Visit.first!
+        anonymity_set = visit.tracking_token
+        assert_match UUID_REGEX, anonymity_set
+
+        old_visit = create :visit, tracking_token: anonymity_set
+
+        post skadi.tracking_endpoint_path, params: { view: nil, consent: { anonymity_set: false } }, as: :json
+
+        assert_response :no_content
+        assert_equal "0", response.cookies["skadi_anonymity_set"]
+
+        # Ensure all visits using the anonymity set are anonymised
+        assert_nil visit.reload.tracking_token
+        assert_nil old_visit.reload.tracking_token
+      end
+
+      test "cookie opt out without a view" do
+        visit = create :visit, tracking_token: TRACKING_TOKEN, cookies_enabled: true
+
+        cookies["skadi_id"] = TRACKING_TOKEN
+
+        post skadi.tracking_endpoint_path, params: { view: nil, consent: { cookie: false } }, as: :json
+
+        assert_response :no_content
+
+        # Tracking cookie is deleted, which unlinks the visit from the browser
+        assert response.cookies.has_key?("skadi_id")
+        assert_nil response.cookies["skadi_id"]
+
+        assert visit.reload.cookies_enabled
+        assert_equal TRACKING_TOKEN, visit.tracking_token
+      end
     end
   end
 end

@@ -71,6 +71,15 @@ module Skadi::Integration
         assert_equal({}, event.properties)
       end
 
+      test "ignores events without view" do
+        post skadi.tracking_endpoint_path, params: { view: nil, events: [
+          { name: "my event", properties: {} },
+        ] }, as: :json
+
+        assert_response :no_content
+        assert_equal 0, Skadi::Event.count
+      end
+
       test "ignores invalid events" do
         view = create :view, visit: nil
 

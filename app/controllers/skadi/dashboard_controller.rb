@@ -11,9 +11,9 @@ module Skadi
       unless can_view
         forbidden_method = Skadi.configuration.dashboard_forbidden_method
         if forbidden_method.present? && respond_to?(forbidden_method, true)
-          result = send(forbidden_method)
+          send(forbidden_method)
 
-          return result unless result.nil?
+          return if performed?
         end
 
         return head :forbidden

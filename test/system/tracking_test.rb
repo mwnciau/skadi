@@ -218,7 +218,7 @@ module System
       wait_for_verified_views(1)
 
       click_link "Side-effect link"
-      views = wait_for_verified_views(2)
+      wait_for_verified_views(2)
 
       click_link "Side-effect link"
       views = wait_for_verified_views(3)
@@ -295,6 +295,65 @@ module System
       # FCP is only on initial page load, and LCP is never sent
       assert_equal 1, Skadi::Demographic.where(name: "FCP").sum(:count)
       refute Skadi::Demographic.where(name: "LCP").exists?
+    end
+
+    test "do_not_track events and demographics are ignored" do
+      visit system_do_not_track_path
+
+      click_link "Side-effect link"
+      wait_for_verified_views(1)
+
+      assert_equal 0, Skadi::Demographic.where(name: "side-effect link clicked").count
+      assert_equal 0, Skadi::Event.where(name: "side-effect link clicked").count
+
+      click_link "Side-effect link"
+      wait_for_verified_views(2)
+
+      assert_equal 1, Skadi::Demographic.where(name: "side-effect link clicked").sum(:count)
+      assert_equal 1, Skadi::Event.where(name: "side-effect link clicked").count
+    end
+
+    test "do_not_track events and demographics are ignored with turbo" do
+      visit system_home_path(use_turbo: 1)
+      wait_for_verified_views(1)
+
+      page.execute_script(<<~JS)
+        window.__turboMarker = true
+        window.__beacons = 0
+        const send = navigator.sendBeacon.bind(navigator)
+        navigator.sendBeacon = (...args) => { window.__beacons++; return send(...args) }
+      JS
+
+      click_link "Do not track page"
+      assert_text "Page: Do not track"
+
+      # A beacon is sent at the end of the previous page
+      assert_equal 1, page.evaluate_script("window.__beacons")
+
+      page.execute_script(<<~JS)
+        skadi.consent({cookie: true})
+      JS
+
+      # A beacon is sent for the consent request
+      assert_equal 2, page.evaluate_script("window.__beacons")
+
+      click_link "Side-effect link"
+      wait_for_verified_views(2)
+
+      # A beacon is sent at the beginning of the new page
+      assert_equal 3, page.evaluate_script("window.__beacons")
+
+      assert_equal 0, Skadi::Demographic.where(name: "side-effect link clicked").count
+      assert_equal 0, Skadi::Event.where(name: "side-effect link clicked").count
+
+      click_link "Side-effect link"
+      wait_for_verified_views(3)
+
+      # Ensure variable still exists indicating turbo actually loaded
+      assert page.evaluate_script("window.__turboMarker === true"), "expected a Turbo visit, got a full page load"
+
+      assert_equal 1, Skadi::Demographic.where(name: "side-effect link clicked").sum(:count)
+      assert_equal 1, Skadi::Event.where(name: "side-effect link clicked").count
     end
   end
 end

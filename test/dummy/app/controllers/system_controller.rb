@@ -13,6 +13,10 @@ class SystemController < ApplicationController
   def other
   end
 
+  def do_not_track
+    do_not_track!
+  end
+
   # Renders the tracking script from its route instead of inlining it
   def route_tag
     @skadi_tag_type = :route
