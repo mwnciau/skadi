@@ -98,7 +98,7 @@ module Skadi::Integration
       test "tracking is rate limited" do
         view = create :view
 
-        61.times do |it|
+        201.times do |it|
           post skadi.tracking_endpoint_path, params: {
             view: view.token,
             events: [ { name: "test#{it}", properties: {} } ],
@@ -106,16 +106,16 @@ module Skadi::Integration
         end
 
         assert_response :too_many_requests
-        assert_equal 60, Skadi::Event.count
+        assert_equal 200, Skadi::Event.count
 
-        # N.times start at 0, so 60 is the 61st request
-        refute Skadi::Event.where(name: "test60").exists?
+        # N.times start at 0, so 200 is the 201st request
+        refute Skadi::Event.where(name: "test200").exists?
       end
 
       test "rate limiting resets after a minute" do
         view = create :view
 
-        61.times do |it|
+        201.times do |it|
           post skadi.tracking_endpoint_path, params: {
             view: view.token,
             events: [ { name: "test#{it}", properties: {} } ],
@@ -130,7 +130,7 @@ module Skadi::Integration
         end
 
         assert_response :no_content
-        assert_equal 61, Skadi::Event.count
+        assert_equal 201, Skadi::Event.count
         assert Skadi::Event.where(name: "test61").exists?
       end
     end
