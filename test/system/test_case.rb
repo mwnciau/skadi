@@ -41,6 +41,7 @@ module System
 
       @name = "#{self.class.name.delete_prefix("System::").delete_suffix("Test").underscore}_#{name}"
 
+      Rails.cache.clear
       DatabaseCleaner.start
     end
 
