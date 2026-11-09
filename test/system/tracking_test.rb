@@ -96,7 +96,7 @@ module System
       click_link "Other page"
       wait_for_verified_views(2)
 
-      assert Skadi::Demographic.where(name: "LCP", uri: "/system/home(.:format)").exists?
+      assert Skadi::Demographic.where(name: "LCP", uri: "/system/home").exists?
     end
 
     test "turbo views don't record LCP" do
@@ -166,8 +166,8 @@ module System
       demographic_1 = Skadi::Demographic.find_by(name: "view 1")
       demographic_2 = Skadi::Demographic.find_by(name: "view 2")
 
-      assert_equal "/system/home(.:format)", demographic_1.uri
-      assert_equal "/system/other(.:format)", demographic_2.uri
+      assert_equal "/system/home", demographic_1.uri
+      assert_equal "/system/other", demographic_2.uri
     end
 
     test "sensitive events and action-specific demographics sent from window.skadi are stored" do
@@ -207,10 +207,10 @@ module System
       demographics = Skadi::Demographic.where(name: "side-effect link clicked")
 
       assert_equal views[0], events[0].view
-      assert_equal "/system/home(.:format)", demographics[0].uri
+      assert_equal "/system/home", demographics[0].uri
 
       assert_equal views[1], events[1].view
-      assert_equal "/system/other(.:format)", demographics[1].uri
+      assert_equal "/system/other", demographics[1].uri
     end
 
     test "events and demographics sent on turbo page load are recorded" do
@@ -227,10 +227,10 @@ module System
       demographics = Skadi::Demographic.where(name: "side-effect link clicked")
 
       assert_equal views[0], events[0].view
-      assert_equal "/system/home(.:format)", demographics[0].uri
+      assert_equal "/system/home", demographics[0].uri
 
       assert_equal views[1], events[1].view
-      assert_equal "/system/other(.:format)", demographics[1].uri
+      assert_equal "/system/other", demographics[1].uri
     end
 
     test "window.skadi.consent is sent to the server" do

@@ -47,7 +47,7 @@ module Skadi
       end
 
       meta_tag = tag.meta(name: "skadi", data: {
-        uri: request.route_uri_pattern,
+        uri: request.route_uri_pattern&.delete_suffix("(.:format)"),
         endpoint: Skadi::Engine.routes.url_helpers.tracking_endpoint_path,
         view: skadi.view.token,
       })
