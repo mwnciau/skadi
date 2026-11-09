@@ -89,23 +89,12 @@ const sendRequest = (useExitPage = false) => {
   }
 };
 
-const bucketise = (value: number, buckets: [number, number, number, number]): string | null => {
-  // Zero or negative values should not be appearing so are likely an edge-case browser behaviour we can discard
+const toNext100 = (value: number): string | null => {
   if (value <= 0) {
     return null;
   }
 
-  if (value < buckets[0]) {
-    return `< ${buckets[0]}ms`;
-  }
-
-  for (let i = 1; i < buckets.length; i++) {
-    if (value <= (buckets[i] as number)) {
-      return `${buckets[i - 1]}ms to ${buckets[i]}ms`;
-    }
-  }
-
-  return `> ${buckets[3]}ms`;
+  return `${Math.ceil(value / 100) * 100}ms`
 };
 
 const addDemographic = (name: string, value: string | boolean | null, actionSpecific: boolean = false) => {
@@ -126,7 +115,7 @@ const observer = new PerformanceObserver((entryList) => {
   for (const entry of entryList.getEntries()) {
     if (entry.entryType === "paint") {
       if (entry.name === "first-contentful-paint") {
-        addDemographic("FCP", bucketise(entry.startTime, [1000, 1800, 3000, 4500]), true);
+        addDemographic("FCP", toNext100(entry.startTime), true);
       }
     } else {
       // The largest contentful paint is triggered multiple times during a page load, so we keep the latest. Entries are sorted by start time.
@@ -170,7 +159,7 @@ _document.addEventListener("click", (event: MouseEvent) => {
 
 _addEventListener("pagehide", () => {
   if (!turboLoaded) {
-    addDemographic("LCP", bucketise(largestContentfulPaint, [1500, 2500, 4000, 6000]), true);
+    addDemographic("LCP", toNext100(largestContentfulPaint), true);
   }
 
   sendRequest(true);
