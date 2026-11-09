@@ -148,6 +148,11 @@ module Skadi
     attr_accessor :dashboard_dangerously_use_sql_controller_method
     validates(:dashboard_dangerously_use_sql_controller_method, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
 
+    # Method in the host application's ApplicationController that is called when the user attempts to visit the dashboard but is forbidden. This should be used to redirect to an auth page. `head :forbidden` is used if this is nil or returns nil. Defaults to nil.
+    # @return [Symbol, nil]
+    attr_accessor :dashboard_forbidden_method
+    validates(:dashboard_forbidden_method, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
+
     # Use this to add custom fields to the events dataset in the dashboard. This should be set to a hash with values of the format:
     #   {
     #     label: The label to show in the front end,

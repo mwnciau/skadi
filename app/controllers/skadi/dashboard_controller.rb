@@ -8,7 +8,16 @@ module Skadi
     before_action :set_dashboard_permissions
 
     def show
-      return head :forbidden unless can_view
+      unless can_view
+        forbidden_method = Skadi.configuration.dashboard_forbidden_method
+        if forbidden_method.present? && respond_to?(forbidden_method, true)
+          result = send(forbidden_method)
+
+          return result unless result.nil?
+        end
+
+        return head :forbidden
+      end
 
       render :show, locals: {
         dashboard_configuration: @dashboard.configuration,

@@ -27,6 +27,15 @@ module Skadi::Integration
         assert_response :forbidden
       end
 
+      test "cannot view without permission and redirect" do
+        ApplicationController.skadi_dashboard_view = false
+        Skadi.configuration.dashboard_forbidden_method = :redirect_to_auth
+
+        get skadi.dashboard_path
+
+        assert_redirected_to "/auth"
+      end
+
       test "cannot view without controller method" do
         Skadi.configuration.dashboard_view_controller_method = nil
 
