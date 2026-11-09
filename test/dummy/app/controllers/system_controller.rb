@@ -5,8 +5,9 @@ class SystemController < ApplicationController
   # Serving turbo.min.js as a script would otherwise be rejected as a cross-origin JavaScript request
   skip_after_action :verify_same_origin_request, only: :turbo_js
 
+  before_action :enable_turbo
+
   def home
-    @use_turbo = params[:use_turbo] == "1"
   end
 
   def other
@@ -21,5 +22,9 @@ class SystemController < ApplicationController
   def turbo_js
     do_not_track!
     send_file Turbo::Engine.root.join("app/assets/javascripts/turbo.min.js"), type: "text/javascript", disposition: "inline"
+  end
+
+  private def enable_turbo
+    @use_turbo = params[:use_turbo] == "1"
   end
 end

@@ -1,3 +1,4 @@
 <h1>Other</h1>
 
 <%= link_to "Home page", system_home_path %>
+<%= link_to "Side-effect link", system_home_path, onClick: "window.skadi.event('side-effect link clicked');window.skadi.demographic('side-effect link clicked', '1', true)" %>
