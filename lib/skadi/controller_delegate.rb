@@ -185,7 +185,7 @@ module Skadi
           @visit.tracking_token ||= anonymity_set
         else
           # Build the visit without the request, because the current request is likely not the original first request
-          @visit = Visit.build_from(anonymity_set)
+          @visit = Visit.build_from(anonymity_set, cookies_enabled: cookie_consent?)
           @view.visit = @visit if @view
         end
       else
@@ -260,7 +260,7 @@ module Skadi
             @visit.user_id = tracked_user_id
           else
             # Build the visit without the request, because the current request is likely not the original first request
-            @visit = Visit.build_from(nil, tracked_user_id)
+            @visit = Visit.build_from(nil, tracked_user_id, cookies_enabled: cookie_consent?)
             @view.visit = @visit if @view
           end
         end
@@ -330,7 +330,7 @@ module Skadi
       # Only create a visit if we have some useful data or way of tracking users across pages
       return unless tracking_token || user || has_utm_params || has_external_referrer
 
-      @visit = Visit.build_from(tracking_token, user&.id, request)
+      @visit = Visit.build_from(tracking_token, user&.id, request, cookies_enabled: cookie_consent?)
       @new_visit = true
     end
 
