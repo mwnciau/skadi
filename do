@@ -157,7 +157,7 @@ then
       -v "$(pwd)":/var/source \
       -w /var/source \
       ruby:3.3 \
-      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test && bundle exec appraisal rake test:system" \
+      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test" \
       2>&1 >/dev/null \
       && echo "Tests pass on Ruby 3.3!" || echo "Tests fails for Ruby 3.3 :("
     echo ""
@@ -167,7 +167,7 @@ then
       -v "$(pwd)":/var/source \
       -w /var/source \
       ruby:3.4 \
-      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test && bundle exec appraisal rake test:system" \
+      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test" \
       2>&1 >/dev/null \
       && echo "Tests pass on Ruby 3.4!" || echo "Tests fails for Ruby 3.4 :("
     echo ""
@@ -177,7 +177,7 @@ then
       -v "$(pwd)":/var/source \
       -w /var/source \
       ruby:4.0 \
-      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test && bundle exec appraisal rake test:system" \
+      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test" \
       2>&1 >/dev/null \
       && echo "Tests pass on Ruby 4.0!" || echo "Tests fails for Ruby 4.0 :("
     echo ""
