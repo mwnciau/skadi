@@ -28,6 +28,12 @@ module Skadi
 
         refute_match "using: :gin", content
       end
+
+      def test_adds_prefix_length_to_path_index
+        content = generate_migration "--db-engine=mysql"
+
+        assert_match(/add_index :skadi_views, \[:path, :created_at\], length: \{ path: 191 \}$/, content)
+      end
     end
   end
 end

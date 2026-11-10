@@ -64,7 +64,12 @@ class <%= migration_class_name %> < ActiveRecord::Migration[<%= "#{ActiveRecord:
 
     add_index :skadi_views, :view_token, unique: true
     add_index :skadi_views, :created_at
+    <%- if db_engine == :mysql -%>
+    # MySQL cannot index a text column without a prefix length
+    add_index :skadi_views, [:path, :created_at], length: { path: 191 }
+    <%- else -%>
     add_index :skadi_views, [:path, :created_at]
+    <%- end -%>
     add_index :skadi_views, [:visit_id, :created_at]
 
     create_table :skadi_events do |t|
