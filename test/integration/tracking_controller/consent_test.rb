@@ -91,12 +91,14 @@ module Skadi::Integration
         view = create :view, visit: visit
 
         cookies["skadi_track_user"] = "0"
+        user_id = Rails.application.message_verifier(:skadi).generate(user.id, purpose: :consent, expires_in: 1.day)
 
         log_in_as user
-        post skadi.tracking_endpoint_path, params: { view: view.token, consent: { user: true } }, as: :json
+        post skadi.tracking_endpoint_path, params: { view: view.token, consent: { user: true }, user: user_id }, as: :json
 
         assert_response :no_content
         assert_equal "1", response.cookies["skadi_track_user"]
+        assert_equal user, visit.reload.user
       end
 
       test "user opt out" do
@@ -189,7 +191,7 @@ module Skadi::Integration
         assert_nil old_visit.reload.user
       end
 
-      test "user opt with invalid user id is ignored" do
+      test "user opt out with invalid user id is ignored" do
         user = create :user
         visit = create :visit, user: user
 

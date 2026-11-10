@@ -50,7 +50,7 @@ module Skadi
         view: skadi.view&.token,
       }
 
-      if skadi.view.nil? || skadi.visit.nil?
+      if skadi.view.nil? || skadi.visit&.user_id.nil?
         # We need to include the user_id in do_not_track pages because the tracking controller can't derive it
         user_id = skadi.visit&.user_id || skadi.logged_in_user&.id
 
