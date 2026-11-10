@@ -6,7 +6,7 @@ require "bundler/gem_tasks"
 # Setup minitest and the `test` task
 require "minitest/test_task"
 Minitest::TestTask.create do |t|
-  t.test_globs = [ "test/{unit,integration}/**/*_test.rb" ]
+  t.test_globs = [ "test/{unit,integration,generators}/**/*_test.rb" ]
 end
 
 # System tests are slow and need Chromium, so they have their own task
