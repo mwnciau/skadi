@@ -140,13 +140,13 @@ module Skadi::Integration
         travel 61.seconds do
           post skadi.tracking_endpoint_path, params: {
             view: view.token,
-            events: [ { name: "test61", properties: {} } ],
+            events: [ { name: "test201", properties: {} } ],
           }, as: :json
         end
 
         assert_response :no_content
         assert_equal 201, Skadi::Event.count
-        assert Skadi::Event.where(name: "test61").exists?
+        assert Skadi::Event.where(name: "test201").exists?
       end
     end
   end

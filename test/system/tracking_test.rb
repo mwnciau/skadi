@@ -253,7 +253,9 @@ module System
 
       click_link "External page"
 
-      views = Skadi::View.all
+      views = Skadi::View.order(:id).all
+
+      wait_for { views[1].reload.exit_page.present? }
 
       assert_equal "/system/other", views[0].path
       assert_equal "/system/home", views[0].exit_page

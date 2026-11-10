@@ -134,7 +134,7 @@ module Skadi
       raise ArgumentError.new "Skadi::ControllerDelegate.demographic expects String as first parameter, got #{name.is_a?(String) ? "empty string" : name.class.name}" unless name.is_a?(String) && name.present?
       raise ArgumentError.new "Skadi::ControllerDelegate.demographic expects String as second parameter, got #{value.is_a?(String) ? "empty string" : value.class.name}" unless value.is_a?(String) && value.present?
 
-      demographic = { name:, value:, uri: action_specific ? (uri || request.route_uri_pattern) : nil }
+      demographic = { name:, value:, uri: action_specific ? (uri || request.route_uri_pattern&.delete_suffix("(.:format)")) : nil }
 
       @demographics << demographic
     end
@@ -361,7 +361,7 @@ module Skadi
       return unless Skadi.configuration.count_bots
 
       # We manually queue it to avoid the `untracked_bot?` early return of #demographic
-      @demographics << { name: "Traffic type", value: user_agent.bot? ? "Bot" : "Human", uri: request.route_uri_pattern }
+      @demographics << { name: "Traffic type", value: user_agent.bot? ? "Bot" : "Human", uri: request.route_uri_pattern&.delete_suffix("(.:format)") }
     end
   end
 end
