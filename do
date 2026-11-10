@@ -152,37 +152,34 @@ fi
 
 if [ "$1" == "testall" ] || [ "$1" == "ta" ]
 then
-    echo "Running test suite against Ruby 3.3"
-    docker run --rm \
-      -v "$(pwd)":/var/source \
-      -w /var/source \
-      ruby:3.3 \
-      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test" \
-      2>&1 >/dev/null \
-      && echo "Tests pass on Ruby 3.3!" || echo "Tests fails for Ruby 3.3 :("
-    echo ""
+  # Ctrl-C doesn't reach the process inside the container, and would otherwise move the loop on to the next
+  # run. Containers are labelled so the trap can remove them and exit. `docker rm -f` is used rather than
+  # `docker kill` so the volumes are no longer in use when they are removed.
+  trap 'echo; echo "Stopping test containers"; docker rm -f $(docker ps -q --filter label=skadi-testall) >/dev/null 2>&1; for ruby in 3.3 3.4 4.0; do remove_gem_cache $ruby; done; exit 130' INT TERM
 
-    echo "Running test suite against Ruby 3.4"
-    docker run --rm \
-      -v "$(pwd)":/var/source \
-      -w /var/source \
-      ruby:3.4 \
-      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test" \
-      2>&1 >/dev/null \
-      && echo "Tests pass on Ruby 3.4!" || echo "Tests fails for Ruby 3.4 :("
-    echo ""
+  # Each run's output is written to a log file on the host so failures can be inspected
+  mkdir -p tmp/testall
+  rm -f tmp/testall/*.log
+  for ruby in 3.3 3.4 4.0
+  do
+    for rails in 7.2 8.0 8.1 edge
+    do
+      log="tmp/testall/ruby-$ruby-rails-$rails.log"
+      echo "Running test suite against Ruby $ruby / Rails $rails"
+      docker run --rm --label skadi-testall \
+        -v "$(pwd)":/src:ro \
+        -v "skadi-gems-$ruby":/usr/local/bundle \
+        -e RAILS_VERSION=$rails \
+        ruby:$ruby \
+        bash -c "cp -r /src /app && cd /app && bundle install --quiet && bundle exec rake test" \
+        > "$log" 2>&1 \
+        && echo "  pass" || { echo "  FAIL (full output in $log)"; }
+    done
 
-    echo "Running test suite against Ruby 4.0"
-    docker run --rm \
-      -v "$(pwd)":/var/source \
-      -w /var/source \
-      ruby:4.0 \
-      bash -c "bundle install && bundle exec appraisal install && bundle exec appraisal rake test" \
-      2>&1 >/dev/null \
-      && echo "Tests pass on Ruby 4.0!" || echo "Tests fails for Ruby 4.0 :("
-    echo ""
-
-    exit 0
+    # The gem cache volumes are shared by the Rails runs for one Ruby version, then deleted to free disk space
+    docker volume rm "skadi-gems-$ruby" >/dev/null 2>&1
+  done
+  exit 0
 fi
 
 if [ "$1" == "l" ] || [ "$1" == "log" ] || [ "$1" == "logs" ]
