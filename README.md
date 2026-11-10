@@ -396,6 +396,7 @@ See the [default initializer](lib/generators/skadi/install/templates/skadi_initi
 
 * Events marked sensitive are not linked to a view or visit, and their timestamp is set to the start of the day. However, they still use sequential ids, so their position relative to other events can reveal roughly when they were created, especially if a sensitive and non-sensitive event are created in the same request.
 * The daily pepper used for anonymity sets is stored in `Rails.cache` and discarded when it expires. A shared store (SolidCache, Redis or Memcached) is required. NullStore disables anonymity sets, and MemoryStore breaks the grouping when Rails runs across multiple processes or servers. Skadi logs a warning at boot in both cases.
+* The tracking endpoint is rate limited per IP address (200 requests per minute by default, see `tracking_rate_limit` in the [configuration](lib/skadi/configuration.rb)). The counter is also stored in `Rails.cache`, so NullStore disables the limit and MemoryStore counts each process separately. Each page view sends at least two requests, so sites with many users behind one IP address may need a higher limit.
 
 
 [the UK ICO's 'simple and free' means to object]: https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/#statistical

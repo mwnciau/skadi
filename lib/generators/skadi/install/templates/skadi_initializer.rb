@@ -36,6 +36,13 @@ Skadi.configure do |config|
   # be used to redirect to an auth page. Falls back to `head :forbidden`.
   # config.dashboard_forbidden_method = :redirect_to_auth
 
+  # Rate limit for the tracking endpoint, per IP address. Each page view sends
+  # at least two requests. Set the limit to nil to disable. Defaults to 200
+  # requests per minute.
+  #
+  # config.tracking_rate_limit = 200
+  # config.tracking_rate_limit_period = 1.minute
+
   # Add custom fields to the events table in the Skadi dashboard.
   # @see [Skadi::Schema]
   #

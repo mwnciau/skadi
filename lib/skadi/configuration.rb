@@ -112,6 +112,18 @@ module Skadi
     attr_accessor :max_tracking_payload_size
     validates(:max_tracking_payload_size, "integer", default: 1_024) { |it| it.is_a?(Integer) && it > 0 }
 
+    # The maximum number of requests to the tracking endpoint allowed per IP address within the :tracking_rate_limit_period. Each page view sends at least two
+    # requests, so many users sharing one IP address (e.g. an office) may need a higher limit. The counter is stored in Rails.cache, so a NullStore disables the
+    # limit. Set to nil to disable rate limiting. Defaults to 200.
+    # @return [Integer, nil]
+    attr_accessor :tracking_rate_limit
+    validates(:tracking_rate_limit, "Integer or nil", default: 200) { |it| it.nil? || (it.is_a?(Integer) && it > 0) }
+
+    # The period over which the :tracking_rate_limit applies. Defaults to 1 minute.
+    # @return [ActiveSupport::Duration]
+    attr_accessor :tracking_rate_limit_period
+    validates(:tracking_rate_limit_period, "ActiveSupport::Duration", default: 1.minute) { |it| it.is_a?(ActiveSupport::Duration) && it > 0 }
+
     # The domain to use when setting cookies. Set to include subdomains. Defaults to nil, which will not specify a domain when setting a cookie.
     # @return [String, nil]
     attr_accessor :cookie_domain

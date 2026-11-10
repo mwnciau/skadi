@@ -7,7 +7,10 @@ module Skadi
 
     prepend_before_action :limit_payload_size!
 
-    rate_limit to: 200, within: 1.minute, with: -> { head :too_many_requests }
+    # The configuration is read once, when this class is loaded, so the rate limit must be set in an initializer
+    if (rate_limit_to = Skadi.configuration.tracking_rate_limit)
+      rate_limit to: rate_limit_to, within: Skadi.configuration.tracking_rate_limit_period, with: -> { head :too_many_requests }
+    end
 
     before_action :set_params
     before_action :set_view

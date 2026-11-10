@@ -114,6 +114,18 @@ module Skadi::Unit
       assert_values_are_invalid(:max_tracking_payload_size, nil, "1000", 0, true, false)
     end
 
+    test "tracking_rate_limit validates" do
+      assert_values_are_valid(:tracking_rate_limit, nil, 1, 200, 10000)
+
+      assert_values_are_invalid(:tracking_rate_limit, "200", 0, -1, 1.5, true, false)
+    end
+
+    test "tracking_rate_limit_period validates" do
+      assert_values_are_valid(:tracking_rate_limit_period, 1.second, 1.minute, 1.hour)
+
+      assert_values_are_invalid(:tracking_rate_limit_period, nil, 60, "1 minute", 0.seconds, true)
+    end
+
     test "cookie_domain validates" do
       assert_values_are_valid(:cookie_domain, nil, "example.com", ".example.com", "subdomain.example.com")
 
