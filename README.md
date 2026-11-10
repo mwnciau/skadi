@@ -348,13 +348,13 @@ window.skadi.demographic(name, value, actionSpecific = false)
 
 #### Demographic schema
 
-| Field       | Type    | Description                                                                                                                                                |
-|-------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| uri         | string  | The URI of the page this demographic is for. If null, this demographic is global and not linked to a page. Uses Rails' `request.route_uri_pattern` method. |
-| name        | string  | The name of the demographic.                                                                                                                               |
-| value       | string  | The value bucket for the demographic.                                                                                                                      |
-| recorded_on | date    | The date this demographic was created or incremented on.                                                                                                   |
-| count       | integer | The number of times this name and value was seen.                                                                                                          |
+| Field       | Type    | Description                                                                                                                                                           |
+|-------------|---------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| uri         | string  | The URI of the page this demographic is for. If an empty string, this demographic is global and not linked to a page. Uses Rails' `request.route_uri_pattern` method. |
+| name        | string  | The name of the demographic.                                                                                                                                          |
+| value       | string  | The value bucket for the demographic.                                                                                                                                 |
+| recorded_on | date    | The date this demographic was created or incremented on.                                                                                                              |
+| count       | integer | The number of times this name and value was seen.                                                                                                                     |
 
 
 ### skadi.consent
