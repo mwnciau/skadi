@@ -2,19 +2,25 @@ module Skadi
   class Engine < ::Rails::Engine
     isolate_namespace Skadi
 
+    initializer "skadi.model_hooks" do
+      ActiveSupport.on_load(:skadi_application_record) do
+        if Skadi.configuration.db_connects_to
+          connects_to(**Skadi.configuration.db_connects_to)
+        end
+      end
+
+      ActiveSupport.on_load(:skadi_visit) do
+        if Skadi.configuration.user_model
+          belongs_to :user, class_name: Skadi.configuration.user_model.to_s, optional: true
+        end
+      end
+    end
+
     config.after_initialize do
       # Validate the configuration and output any errors to the Rails log
       Skadi.configuration.validate!
 
       validate_cache_store!
-
-      if Skadi.configuration.db_connects_to
-        Skadi::ApplicationRecord.connects_to(**Skadi.configuration.db_connects_to)
-      end
-
-      if Skadi.configuration.user_model
-        Skadi::Visit.belongs_to :user, class_name: Skadi.configuration.user_model.to_s, optional: true
-      end
     end
 
     def self.validate_cache_store!

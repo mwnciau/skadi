@@ -55,5 +55,7 @@ module Skadi
         cookies_enabled: cookies_enabled,
       )
     end
+
+    ActiveSupport.run_load_hooks(:skadi_visit, self)
   end
 end
