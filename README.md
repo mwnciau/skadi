@@ -89,17 +89,18 @@ window.skadi.consent({
 })
 ```
 
-For more customisation, see the generated `config/initializers/skadi.rb` file ([source](lib/generators/skadi/install/templates/skadi_initializer.rb)).
+To explore the data, enable the [dashboard](#dashboard). For more customisation, see the generated `config/initializers/skadi.rb` file ([source](lib/generators/skadi/install/templates/skadi_initializer.rb)).
 
 
 ## AI Disclaimer
 
-This gem is human-written, with AI used to improve the quality of the code, corresponding to [level 3 to 4](https://www.visidata.org/blog/2026/ai/#self-assessed-ai-level-for-contributions) on the VisiData AI scale:
+This gem is primarily human-written, with AI used to improve the quality of the code, corresponding to [level 3 to 4](https://www.visidata.org/blog/2026/ai/#self-assessed-ai-level-for-contributions) on the VisiData AI scale. Limited AI code generation is also used, corresponding to level 5; for example, to write boilerplate or test code which is then refactored by hand.
 
 > **Level 3**: Human coded, bots assisted non-trivially  
-> **Level 4**: Human coded, bots helped significantly
+> **Level 4**: Human coded, bots helped significantly  
+> **Level 5**: Bots coded, human understands completely
 
-AI was used for same-line autocomplete suggestions, research, and code review. Humans made all the architectural decisions, logic, and the resulting code.
+AI is used for same-line autocomplete suggestions, research, code review and limited code generation. Humans make all the architectural decisions, and review and take responsibility for all resulting code.
 
 
 ## Why use Skadi?
@@ -173,7 +174,7 @@ Skadi.configure do |config|
 end
 ```
 
-This anonymity set is calculated using a hash of the User's IP Address, their User Agent, and a random value called a pepper.
+This anonymity set is calculated using a hash of the User's IP Address, their User Agent and a random value called a pepper.
 
 ```
 anonymity_set = hash(ip_address + user_agent + pepper)
@@ -194,7 +195,7 @@ window.skadi.consent({anonymity_set: false})
 
 This will remove the anonymity set token from the database for the current and previous visits, and will set the necessary `skadi_anonymity_set` cookie to keep track of the user's consent.
 
-Skadi will still collect view, event, and demographic data for these users, but they will not be linked to an individual, and no personal information will be stored.
+Skadi will still collect view, event and demographic data for these users, but they will not be linked to an individual, and no personal information will be stored.
 
 
 ### User tracking
@@ -247,7 +248,7 @@ Skadi sets the following cookies. Each has a lifetime of one year, renewed on ea
 
 ### skadi.visit
 
-In a controller, `skadi.visit` accesses the current visit model. `skadi.new_visit?` is true when the visit has been created in the current request. Note that `skadi.visit` can sometimes be `nil` if there is no tracking method, no UTM parameters, and no external referrer.
+In a controller, `skadi.visit` accesses the current visit model. `skadi.new_visit?` is true when the visit has been created in the current request. Note that `skadi.visit` can sometimes be `nil` if there is no tracking method, no UTM parameters and no external referrer.
 
 #### Visit schema
 
@@ -385,6 +386,80 @@ Consent is stored in the `skadi_visits` table as follows:
 | cookie        | `skadi_visits.cookies_enabled = true`                                              |
 | anonymity_set | `skadi_visits.tracking_token IS NOT NULL AND skadi_visits.cookies_enabled = false` |
 | user          | `skadi_visits.user_id IS NOT NULL`                                                 |
+
+
+## Dashboard
+
+Skadi includes a dashboard for exploring the data it collects. It is served at the root of the mounted engine, so with the default setup it can be found at `/skadi`.
+
+
+### Permissions
+
+The dashboard is disabled until you tell Skadi how to authorise users. Each option names a method on your `ApplicationController` that returns `true` or `false` for the current request. The dashboard controller inherits from your `ApplicationController`, so these methods can use anything available there.
+
+```ruby
+Skadi.configure do |config|
+  # Required: whether the current user can view the dashboard
+  config.dashboard_view_controller_method = :skadi_dashboard_can_view
+
+  # Whether the current user can edit tabs, charts and datasets
+  config.dashboard_edit_controller_method = :skadi_dashboard_can_edit
+
+  # Whether the current user can write raw SQL datasets. See "Restricting dashboard SQL" below
+  config.dashboard_dangerously_use_sql_controller_method = :skadi_dashboard_can_use_sql
+
+  # Called instead of responding with 403 Forbidden, e.g. to redirect to a login page
+  config.dashboard_forbidden_method = :redirect_to_login
+end
+```
+
+
+### Building charts
+
+A dashboard consists of multiple tabs. Each tab has a default date range and a list of charts, and each chart has one or more datasets. Users with edit permission can add, edit, duplicate, reorder and delete charts, and changes are saved automatically.
+
+A chart is a line chart, a bar chart or a table. Line and bar charts plot a time series by day, week or month, or a single total. Tables list rows, ten per page.
+
+A dataset is built from one of Skadi's tables (visits, views, events or demographics) or a [custom table](#custom-fields-and-tables):
+
+| Option        | Description                                                                                                                                                      |
+|---------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Count by      | What to count, e.g. visits or unique visitors.                                                                                                                   |
+| Split by      | Fields to break the count down by, giving one line or bar per value. |
+| Filters       | Conditions on the table's fields, such as `path = /pricing` or `utm_source not empty`.                                                                           |
+| Linked tables | Views can be split and filtered by their visit, and events by their view and visit. A linked table can be marked as required to exclude rows without one.          |
+| Fields        | For tables, which fields to show.                                                                                                                                |
+
+Two further dataset types build on the others:
+
+* **Percentage** divides one dataset in the chart by another, e.g. checkouts as a percentage of visits.
+* **SQL** runs a raw query, for users with SQL permission. For line and bar charts it must return `date`, `split` and `count` columns; for tables it can return anything.
+
+Any chart can be switched to show its data as a table instead.
+
+
+### Custom fields and tables
+
+Event properties can be exposed as fields with `dashboard_custom_event_fields`, so they can be filtered and split like any other field:
+
+```ruby
+config.dashboard_custom_event_fields = {
+  plan: { type: :one_of, options: %w[free pro], filter: true, split: true, sql: "properties->>'plan'" },
+}
+```
+
+Your own tables can be added as datasets with `dashboard_custom_schema`. See the generated initializer for the full format of both options.
+
+
+### Restricting dashboard SQL
+
+Users granted `dashboard_dangerously_use_sql_controller_method` can run arbitrary SQL from the dashboard, with some limited restrictions to prevent modifying data. By default this runs on your application's database connection. To restrict it, add a second entry to `config/database.yml` that connects to the same database as a read-only database user (see the Rails guide on [multiple databases](https://guides.rubyonrails.org/active_record_multiple_databases.html)), and tell Skadi to run dashboard queries on it:
+
+```ruby
+Skadi.configure do |config|
+  config.dashboard_database = :skadi_readonly
+end
+```
 
 
 ## Configuration

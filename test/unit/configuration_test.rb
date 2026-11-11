@@ -96,10 +96,16 @@ module Skadi::Unit
       assert_values_are_invalid(:query_param_whitelist, [ "string" ], [ :symbol, "string" ], :symbol, { symbol: true }, true, false)
     end
 
-    test "db_connects_to validates" do
-      assert_values_are_valid(:db_connects_to, nil, { database: :primary }, { database: :primary, shards: :all }, { shards: :all })
+    test "database validates" do
+      assert_values_are_valid(:database, nil, :primary, :skadi)
 
-      assert_values_are_invalid(:db_connects_to, {}, { invalid_key: true }, { database: :primary, invalid_key: true }, true, false)
+      assert_values_are_invalid(:database, "primary", { database: :primary }, true, false, 1)
+    end
+
+    test "dashboard_database validates" do
+      assert_values_are_valid(:dashboard_database, nil, :skadi_readonly)
+
+      assert_values_are_invalid(:dashboard_database, "skadi_readonly", { database: :primary }, true, false, 1)
     end
 
     test "store_domain_in_views validates" do

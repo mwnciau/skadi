@@ -4,8 +4,14 @@ module Skadi
 
     initializer "skadi.model_hooks" do
       ActiveSupport.on_load(:skadi_application_record) do
-        if Skadi.configuration.db_connects_to
-          connects_to(**Skadi.configuration.db_connects_to)
+        if Skadi.configuration.database
+          connects_to database: { writing: Skadi.configuration.database }
+        end
+      end
+
+      ActiveSupport.on_load(:skadi_dashboard_record) do
+        if Skadi.configuration.dashboard_database
+          connects_to database: { writing: Skadi.configuration.dashboard_database }
         end
       end
 
@@ -21,6 +27,17 @@ module Skadi
       Skadi.configuration.validate!
 
       validate_cache_store!
+      validate_dashboard_sql_connection!
+    end
+
+    def self.validate_dashboard_sql_connection!
+      return if Skadi.configuration.dashboard_dangerously_use_sql_controller_method.nil?
+      return unless Skadi.configuration.dashboard_database.nil?
+
+      # Developers commonly use SQL locally without a separate database user
+      return if Rails.env.local?
+
+      Rails.logger.warn("Skadi: dashboard SQL is enabled but no dashboard_database is configured. User-supplied SQL will run with the application's database user; see the README to restrict it to a read-only user.")
     end
 
     def self.validate_cache_store!

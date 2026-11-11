@@ -26,7 +26,8 @@ module Skadi
         result = {
           data: [],
         }
-        Skadi::ApplicationRecord.connection.transaction do
+        connection = Skadi::DashboardRecord.connection
+        connection.transaction do
           if chart["type"] == "table"
             # Note that the page starts with 1
             page = if untrusted_param_filters["page"].is_a?(Integer) && untrusted_param_filters["page"] > 0
@@ -38,7 +39,7 @@ module Skadi
             # We cannot union more than one query when selecting multiple fields for the table dataset so just take the first one as a precaution
             query = queries.first
 
-            result[:resultCount] = Skadi::Visit.connection.select_one("
+            result[:resultCount] = connection.select_one("
                 SELECT COUNT(*) as count FROM (#{query}) q
             ")["count"]
 
@@ -48,12 +49,12 @@ module Skadi
 
             result[:resultOffset] = offset
 
-            result[:data] = Skadi::Visit.connection.select_all("
+            result[:data] = connection.select_all("
                 SELECT * FROM (#{query}) q LIMIT #{limit} OFFSET #{offset}
             ")
           else
-            result[:data] = Skadi::ApplicationRecord.connection.unprepared_statement do
-              Skadi::Visit.connection.select_all("
+            result[:data] = connection.unprepared_statement do
+              connection.select_all("
                 SELECT
                   *
                 FROM

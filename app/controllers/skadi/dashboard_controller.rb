@@ -44,6 +44,8 @@ module Skadi
     rescue ActiveRecord::StatementInvalid => e
       message = can_dangerously_use_sql ? e.message : "Something went wrong fetching the data. Please contact a site admin."
       render json: { error: message }, status: :unprocessable_content
+    rescue ActiveRecord::ReadOnlyError
+      render json: { error: "Dashboard queries are read only." }, status: :unprocessable_content
     rescue Skadi::Dashboard::Error => e
       render json: { error: e.message }, status: :unprocessable_content
     end

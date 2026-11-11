@@ -91,16 +91,16 @@ module Skadi
     attr_accessor :max_url_length
     validates(:max_url_length, "Integer", default: 2048) { |it| it.is_a?(Integer) && it >= 0 }
 
-    # The database connection to use for Skadi models
-    # @see ActiveRecord::ConnectionHandling.connects_to
-    # @return [Hash, nil]
-    attr_accessor :db_connects_to
-    validates(:db_connects_to, "Hash compatible with ActiveRecord::ConnectionHandling#connects_to", default: nil) do |it|
-      next true if it.nil?
+    # The name of a database.yml entry to store Skadi's tables in. Defaults to nil, which shares the application's database connection.
+    # @return [Symbol, nil]
+    attr_accessor :database
+    validates(:database, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
 
-      allowed_keys = [ :database, :shards ].freeze
-      it.is_a?(Hash) && !it.empty? && it.keys.all? { |key| allowed_keys.include?(key) }
-    end
+    # The name of a database.yml entry to run dashboard queries on. Point this at a connection using a read-only database user to restrict
+    # user-supplied dashboard SQL; see the README. Defaults to nil, which runs dashboard queries on the same connection as everything else.
+    # @return [Symbol, nil]
+    attr_accessor :dashboard_database
+    validates(:dashboard_database, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
 
     # Whether to store the domain when tracking views. Can be useful when using multiple domains or subdomains. Defaults to false.
     # @return [Boolean]
