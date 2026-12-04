@@ -4,7 +4,7 @@ import type { ChartConfig, DashboardDetails, DashboardTabConfig, TabFilters } fr
 import Filter from "./components/Filter.svelte";
 import ChartWrapper from "./dashboardElements/ChartWrapper.svelte";
 import TabEditor from "./editors/TabEditor.svelte";
-import { saveDashboard } from "./helpers/requestHandler";
+import { deleteDashboard, saveDashboard } from "./helpers/requestHandler";
 import Tabs from "./Tabs.svelte";
 
 const callingScript = document.querySelector<HTMLElement>("[data-dashboard-config]") as HTMLElement;
@@ -40,6 +40,30 @@ const finishEditing = () => {
   }
 
   editingEnabled = false;
+}
+
+let confirmDeleteDashboard: boolean = $state(false);
+let deletingDashboard: boolean = $state(false);
+let deleteDashboardError: boolean = $state(false);
+
+const onDeleteDashboard = () => {
+  deletingDashboard = true;
+
+  deleteDashboard()
+    .then(() => {
+      // Stop any pending autosave retry from recreating requests against the deleted dashboard
+      if (saveTimeout !== null) {
+        clearTimeout(saveTimeout);
+        saveTimeout = null;
+      }
+
+      window.location.href = dashboardsIndexPath;
+    })
+    .catch(error => {
+      deletingDashboard = false;
+      deleteDashboardError = true;
+      console.error("Failed to delete dashboard", error);
+    });
 }
 
 let saving: boolean = $state(false);
@@ -207,6 +231,18 @@ $effect(() => {
     >
       Dashboard description
     </Filter>
+
+    <div class="flex gap-2 mt-2">
+      {#if confirmDeleteDashboard}
+        <button type="button" class="bg-dawn-100" disabled={deletingDashboard} onclick={onDeleteDashboard}>Yes, delete this dashboard and all its tabs</button>
+        <button type="button" class="ghost text-gray-600" disabled={deletingDashboard} onclick={() => (confirmDeleteDashboard = false)}>Cancel</button>
+      {:else}
+        <button type="button" class="bg-dawn-100" onclick={() => (confirmDeleteDashboard = true)}>Delete this dashboard</button>
+      {/if}
+    </div>
+    {#if deleteDashboardError}
+      <p class="-mt-2 help-text text-dawn-700">Something went wrong when trying to delete the dashboard. Please try again.</p>
+    {/if}
   {:else}
     <h1 class="text-night-950 text-2xl font-semibold">{details.name}</h1>
     {#if details.description}

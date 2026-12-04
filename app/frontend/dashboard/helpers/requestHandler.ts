@@ -3,6 +3,7 @@ import type { ChartConfig, ChartFilters, DashboardConfig, DashboardDetails, RawR
 const callingScript = document.querySelector<HTMLElement>("[data-dashboard-config]");
 const fetchDataPath = callingScript?.dataset?.fetchDataPath as string;
 const updateDashboardPath = callingScript?.dataset?.updateDashboardPath as string;
+const deleteDashboardPath = callingScript?.dataset?.deleteDashboardPath as string;
 
 const csrfParam = (document.querySelector("meta[name=csrf-param]") as HTMLMetaElement)?.content;
 const csrfToken = (document.querySelector("meta[name=csrf-token]") as HTMLMetaElement)?.content;
@@ -65,6 +66,18 @@ export const saveDashboard = (dashboardConfig: DashboardConfig, details: Dashboa
       name: details.name?.trim() || undefined,
       description: details.description ?? "",
       configuration: dashboardConfig,
+    }),
+  }).then(handleResponseError);
+};
+
+export const deleteDashboard = () => {
+  return fetch(deleteDashboardPath, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      [csrfParam]: csrfToken,
     }),
   }).then(handleResponseError);
 };
