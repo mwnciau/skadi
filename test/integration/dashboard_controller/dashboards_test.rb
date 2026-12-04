@@ -152,6 +152,28 @@ module Skadi::Integration
         assert_equal "Sales", dashboard.reload.name
       end
 
+      test "update works when the host app raises on unpermitted parameters" do
+        with_unpermitted_parameters_raising do
+          dashboard = create :dashboard
+
+          post skadi.dashboard_update_path(dashboard), params: { name: "Sales", configuration: dashboard.configuration }, as: :json
+
+          assert_response :ok
+          assert_equal "Sales", dashboard.reload.name
+        end
+      end
+
+      test "data works when the host app raises on unpermitted parameters" do
+        with_unpermitted_parameters_raising do
+          dashboard = create :dashboard
+          chart_id = dashboard.configuration[0]["children"][0]["id"]
+
+          post skadi.dashboard_data_path(dashboard), params: { chart_id:, date_from: "2026-01-01" }, as: :json
+
+          assert_response :ok
+        end
+      end
+
       test "update only changes the dashboard in the URL" do
         dashboard = create :dashboard, name: "Sales"
         other_dashboard = create :dashboard, name: "Traffic"
@@ -181,6 +203,15 @@ module Skadi::Integration
 
         assert_response :forbidden
         assert_equal 1, Skadi::Dashboard.count
+      end
+
+      private def with_unpermitted_parameters_raising
+        previous = ActionController::Parameters.action_on_unpermitted_parameters
+        ActionController::Parameters.action_on_unpermitted_parameters = :raise
+
+        yield
+      ensure
+        ActionController::Parameters.action_on_unpermitted_parameters = previous
       end
     end
   end

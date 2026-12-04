@@ -27,7 +27,8 @@ module Skadi
     end
 
     def data
-      query_filters = params.permit(:date_from, :date_to, :page)
+      # slice before permit so host apps that raise on unpermitted parameters don't reject the other keys in the request
+      query_filters = params.slice(:date_from, :date_to, :page).permit(:date_from, :date_to, :page)
 
       if can_edit && params[:configuration].present?
         return custom_chart_data(query_filters)
@@ -50,7 +51,7 @@ module Skadi
     def update
       return head :forbidden unless can_edit
 
-      @dashboard.assign_attributes(params.permit(:name, :description))
+      @dashboard.assign_attributes(params.slice(:name, :description).permit(:name, :description))
       # The dashboard validator will strongly check the structure of :configuration
       @dashboard.configuration = params.to_unsafe_h[:configuration]
 
