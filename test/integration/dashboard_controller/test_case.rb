@@ -15,6 +15,11 @@ module Skadi::Integration
         ApplicationController.skadi_dashboard_edit = true
         ApplicationController.skadi_dashboard_use_sql = true
       end
+
+      # Posts an update based on the dashboard's current version, as the frontend does
+      def post_dashboard_update(dashboard, params)
+        post skadi.dashboard_update_path(dashboard), params: { updated_at: dashboard.updated_at_timestamp, **params }, as: :json
+      end
     end
   end
 end

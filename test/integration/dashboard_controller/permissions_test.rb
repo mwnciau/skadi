@@ -154,7 +154,7 @@ module Skadi::Integration
       test "can update with permission" do
         ApplicationController.skadi_dashboard_edit = true
 
-        post skadi.dashboard_update_path(create(:dashboard)), params: { configuration: Skadi::Dashboard.default_configuration }, as: :json
+        post_dashboard_update create(:dashboard), { configuration: Skadi::Dashboard.default_configuration }
 
         assert_response :ok
       end
@@ -162,7 +162,7 @@ module Skadi::Integration
       test "cannot update without edit permission" do
         ApplicationController.skadi_dashboard_edit = false
 
-        post skadi.dashboard_update_path(create(:dashboard)), params: { configuration: Skadi::Dashboard.default_configuration }, as: :json
+        post_dashboard_update create(:dashboard), { configuration: Skadi::Dashboard.default_configuration }
 
         assert_response :forbidden
       end
@@ -170,7 +170,7 @@ module Skadi::Integration
       test "cannot update without view permission" do
         ApplicationController.skadi_dashboard_view = false
 
-        post skadi.dashboard_update_path(create(:dashboard)), params: { configuration: Skadi::Dashboard.default_configuration }, as: :json
+        post_dashboard_update create(:dashboard), { configuration: Skadi::Dashboard.default_configuration }
 
         assert_response :forbidden
       end
@@ -178,7 +178,7 @@ module Skadi::Integration
       test "cannot update without controller method" do
         Skadi.configuration.dashboard_edit_controller_method = nil
 
-        post skadi.dashboard_update_path(create(:dashboard)), params: { configuration: Skadi::Dashboard.default_configuration }, as: :json
+        post_dashboard_update create(:dashboard), { configuration: Skadi::Dashboard.default_configuration }
 
         assert_response :forbidden
       end
@@ -191,7 +191,7 @@ module Skadi::Integration
         configuration = dashboard.configuration.deep_dup
         configuration[0]["children"][0]["datasets"] << SQL_DATASET
 
-        post skadi.dashboard_update_path(dashboard), params: { configuration: }, as: :json
+        post_dashboard_update dashboard, { configuration: }
 
         assert_response :ok
         assert_equal configuration, dashboard.reload.configuration
@@ -205,7 +205,7 @@ module Skadi::Integration
         configuration = dashboard.configuration.deep_dup
         configuration[0]["children"][0]["datasets"] << SQL_DATASET
 
-        post skadi.dashboard_update_path(dashboard), params: { configuration: }, as: :json
+        post_dashboard_update dashboard, { configuration: }
 
         assert_response :unprocessable_content
         assert_see "configuration[0].children[0].datasets[1].sql cannot be modified"
@@ -222,7 +222,7 @@ module Skadi::Integration
 
         configuration[0]["children"][0]["datasets"] << SQL_DATASET
 
-        post skadi.dashboard_update_path(dashboard), params: { configuration: }, as: :json
+        post_dashboard_update dashboard, { configuration: }
 
         assert_response :ok
         assert_equal configuration, dashboard.reload.configuration
@@ -239,7 +239,7 @@ module Skadi::Integration
         new_configuration = configuration.deep_dup
         new_configuration[0]["children"][0]["datasets"][0]["sql"] = "SELECT * FROM skadi_views"
 
-        post skadi.dashboard_update_path(dashboard), params: { configuration: new_configuration }, as: :json
+        post_dashboard_update dashboard, { configuration: new_configuration }
 
         assert_response :unprocessable_content
         assert_see "configuration[0].children[0].datasets[0].sql cannot be modified"

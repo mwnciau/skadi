@@ -118,12 +118,76 @@ module Skadi::Integration
         assert_select "script[data-update-dashboard-path=?]", skadi.dashboard_update_path(dashboard)
         assert_select "script[data-delete-dashboard-path=?]", skadi.dashboard_path(dashboard)
         assert_select "script[data-dashboards-index-path=?]", skadi.root_path
+        assert_select "script[data-dashboard-updated-at=?]", dashboard.updated_at_timestamp
+      end
+
+      test "update returns the new updated_at" do
+        dashboard = create :dashboard, updated_at: 1.day.ago
+
+        post_dashboard_update dashboard, { name: "Sales", configuration: dashboard.configuration }
+
+        assert_response :ok
+        assert_equal dashboard.reload.updated_at_timestamp, response.parsed_body["updated_at"]
+        refute_equal Skadi::Dashboard.timestamp(1.day.ago), response.parsed_body["updated_at"]
+      end
+
+      test "update succeeds when each save uses the updated_at returned by the previous one" do
+        dashboard = create :dashboard, updated_at: 1.day.ago
+
+        post_dashboard_update dashboard, { name: "Sales", configuration: dashboard.configuration }
+        assert_response :ok
+
+        post skadi.dashboard_update_path(dashboard), params: { updated_at: response.parsed_body["updated_at"], name: "Traffic", configuration: dashboard.configuration }, as: :json
+        assert_response :ok
+        assert_equal "Traffic", dashboard.reload.name
+      end
+
+      test "update rejects a save based on an outdated version" do
+        dashboard = create :dashboard, name: "Sales", updated_at: 1.day.ago
+        outdated_timestamp = dashboard.updated_at_timestamp
+        dashboard.update!(name: "Renamed by someone else")
+
+        post skadi.dashboard_update_path(dashboard), params: { updated_at: outdated_timestamp, name: "Traffic", configuration: Skadi::Dashboard.blank_configuration }, as: :json
+
+        assert_response :conflict
+        assert_equal dashboard.reload.updated_at_timestamp, response.parsed_body["updated_at"]
+        assert_equal "Renamed by someone else", dashboard.name
+        assert_equal Skadi::Dashboard.default_configuration, dashboard.configuration
+      end
+
+      test "update rejects a save that differs from the current version by less than a second" do
+        dashboard = create :dashboard, name: "Sales"
+        outdated_timestamp = Skadi::Dashboard.timestamp(dashboard.updated_at - 0.001)
+
+        post skadi.dashboard_update_path(dashboard), params: { updated_at: outdated_timestamp, name: "Traffic", configuration: dashboard.configuration }, as: :json
+
+        assert_response :conflict
+        assert_equal "Sales", dashboard.reload.name
+      end
+
+      test "update requires updated_at" do
+        dashboard = create :dashboard, name: "Sales"
+
+        post skadi.dashboard_update_path(dashboard), params: { name: "Traffic", configuration: dashboard.configuration }, as: :json
+
+        assert_response :unprocessable_content
+        assert_see "The updated_at parameter must be a valid timestamp"
+        assert_equal "Sales", dashboard.reload.name
+      end
+
+      test "update rejects an invalid updated_at" do
+        dashboard = create :dashboard, name: "Sales"
+
+        post skadi.dashboard_update_path(dashboard), params: { updated_at: "yesterday", name: "Traffic", configuration: dashboard.configuration }, as: :json
+
+        assert_response :unprocessable_content
+        assert_equal "Sales", dashboard.reload.name
       end
 
       test "update saves the name and description" do
         dashboard = create :dashboard
 
-        post skadi.dashboard_update_path(dashboard), params: { name: "Sales", description: "Weekly sales figures", configuration: dashboard.configuration }, as: :json
+        post_dashboard_update dashboard, { name: "Sales", description: "Weekly sales figures", configuration: dashboard.configuration }
 
         assert_response :ok
         dashboard.reload
@@ -134,7 +198,7 @@ module Skadi::Integration
       test "update keeps the name and description when they are not sent" do
         dashboard = create :dashboard, name: "Sales", description: "Weekly sales figures"
 
-        post skadi.dashboard_update_path(dashboard), params: { configuration: dashboard.configuration }, as: :json
+        post_dashboard_update dashboard, { configuration: dashboard.configuration }
 
         assert_response :ok
         dashboard.reload
@@ -145,7 +209,7 @@ module Skadi::Integration
       test "update rejects a blank name" do
         dashboard = create :dashboard, name: "Sales"
 
-        post skadi.dashboard_update_path(dashboard), params: { name: "", configuration: dashboard.configuration }, as: :json
+        post_dashboard_update dashboard, { name: "", configuration: dashboard.configuration }
 
         assert_response :unprocessable_content
         assert_see "Name can't be blank"
@@ -156,7 +220,7 @@ module Skadi::Integration
         with_unpermitted_parameters_raising do
           dashboard = create :dashboard
 
-          post skadi.dashboard_update_path(dashboard), params: { name: "Sales", configuration: dashboard.configuration }, as: :json
+          post_dashboard_update dashboard, { name: "Sales", configuration: dashboard.configuration }
 
           assert_response :ok
           assert_equal "Sales", dashboard.reload.name
@@ -178,7 +242,7 @@ module Skadi::Integration
         dashboard = create :dashboard, name: "Sales"
         other_dashboard = create :dashboard, name: "Traffic"
 
-        post skadi.dashboard_update_path(dashboard), params: { name: "Renamed", configuration: Skadi::Dashboard.blank_configuration }, as: :json
+        post_dashboard_update dashboard, { name: "Renamed", configuration: Skadi::Dashboard.blank_configuration }
 
         assert_response :ok
         other_dashboard.reload

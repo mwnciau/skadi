@@ -10,6 +10,7 @@
       "dashboard-config": dashboard_configuration.to_json,
       "dashboard-name": dashboard.name,
       "dashboard-description": dashboard.description.to_s,
+      "dashboard-updated-at": dashboard.updated_at_timestamp,
       "dataset-schema": dataset_schema.to_json,
       "can-edit": can_edit ? "true" : "false",
       "can-dangerously-use-sql": can_dangerously_use_sql ? "true" : "false",

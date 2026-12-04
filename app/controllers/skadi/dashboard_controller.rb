@@ -51,14 +51,30 @@ module Skadi
     def update
       return head :forbidden unless can_edit
 
-      @dashboard.assign_attributes(params.slice(:name, :description).permit(:name, :description))
-      # The dashboard validator will strongly check the structure of :configuration
-      @dashboard.configuration = params.to_unsafe_h[:configuration]
+      expected_updated_at = parse_timestamp(params[:updated_at])
+      if expected_updated_at.nil?
+        return render json: { error: "The updated_at parameter must be a valid timestamp" }, status: :unprocessable_content
+      end
 
-      if @dashboard.save
-        head :ok
-      else
-        render json: { error: "Dashboard validation failed. #{@dashboard.errors.full_messages.join("\n")}" }, status: :unprocessable_content
+      # Locking reloads the dashboard so the timestamp check and save can't interleave with another editor's save
+      @dashboard.with_lock do
+        if @dashboard.updated_at_timestamp != Skadi::Dashboard.timestamp(expected_updated_at)
+          render json: {
+            error: "This dashboard has been changed by someone else since it was loaded.",
+            updated_at: @dashboard.updated_at_timestamp,
+          }, status: :conflict
+          next
+        end
+
+        @dashboard.assign_attributes(params.slice(:name, :description).permit(:name, :description))
+        # The dashboard validator will strongly check the structure of :configuration
+        @dashboard.configuration = params.to_unsafe_h[:configuration]
+
+        if @dashboard.save
+          render json: { updated_at: @dashboard.updated_at_timestamp }
+        else
+          render json: { error: "Dashboard validation failed. #{@dashboard.errors.full_messages.join("\n")}" }, status: :unprocessable_content
+        end
       end
     end
 
@@ -95,6 +111,14 @@ module Skadi
 
     private def set_dashboard
       @dashboard = Skadi::Dashboard.find(params[:id])
+    end
+
+    private def parse_timestamp(value)
+      return nil unless value.is_a?(String)
+
+      return Time.iso8601(value)
+    rescue ArgumentError
+      return nil
     end
 
     # Responds to a user who cannot view the dashboard, using the configured method (e.g. a redirect to a login page) when there is one
