@@ -1,4 +1,4 @@
-## 0.5.0 [2026-12-04]
+## 1.0.0 [2026-12-04]
 - Add multiple dashboards: `/skadi` lists the dashboards, and users with edit permission can create, rename, describe and delete them
 - Reject dashboard saves based on an outdated version, so editors can't overwrite each other's changes. Saves are now debounced and sent one at a time.
 - Add `dashboard_database` configuration option to run dashboard queries on a separate (e.g. read-only) connection
