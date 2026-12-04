@@ -4,22 +4,21 @@ module Skadi
 
     do_not_track! if defined?(do_not_track!)
 
-    before_action :set_dashboard
-    before_action :set_dashboard_permissions
+    before_action :forbidden!, only: %i[index show], unless: :can_view
+    before_action -> { head :forbidden }, except: %i[index show], unless: :can_view
+
+    before_action :set_dashboard, only: %i[show data update destroy]
+    before_action :set_dashboard_permissions, only: %i[show data update destroy]
+
+    def index
+      dashboards = Skadi::Dashboard.order(:name).to_a
+
+      render :index, locals: { dashboards:, can_edit: }
+    end
 
     def show
-      unless can_view
-        forbidden_method = Skadi.configuration.dashboard_forbidden_method
-        if forbidden_method.present? && respond_to?(forbidden_method, true)
-          send(forbidden_method)
-
-          return if performed?
-        end
-
-        return head :forbidden
-      end
-
       render :show, locals: {
+        dashboard: @dashboard,
         dashboard_configuration: @dashboard.configuration,
         dataset_schema: Skadi::Schema.frontend_schema,
         can_edit: can_edit,
@@ -28,8 +27,6 @@ module Skadi
     end
 
     def data
-      return head :forbidden unless can_view
-
       query_filters = params.permit(:date_from, :date_to, :page)
 
       if can_edit && params[:configuration].present?
@@ -51,7 +48,7 @@ module Skadi
     end
 
     def update
-      return head :forbidden unless can_view && can_edit
+      return head :forbidden unless can_edit
 
       # The dashboard validator will strongly check the structure of :configuration
       @dashboard.configuration = params.to_unsafe_h[:configuration]
@@ -61,6 +58,22 @@ module Skadi
       else
         render json: { error: "Dashboard validation failed. #{@dashboard.errors.full_messages.join("\n")}" }, status: :unprocessable_content
       end
+    end
+
+    def create
+      return head :forbidden unless can_edit
+
+      dashboard = Skadi::Dashboard.create!(name: "New dashboard", configuration: Skadi::Dashboard.blank_configuration)
+
+      redirect_to dashboard_path(dashboard)
+    end
+
+    def destroy
+      return head :forbidden unless can_edit
+
+      @dashboard.destroy!
+
+      head :ok
     end
 
     private def custom_chart_data(query_filters)
@@ -79,7 +92,19 @@ module Skadi
     end
 
     private def set_dashboard
-      @dashboard = Skadi::Dashboard.first_or_create!(name: "Default dashboard", configuration: Skadi::Dashboard.default_configuration)
+      @dashboard = Skadi::Dashboard.find(params[:id])
+    end
+
+    # Responds to a user who cannot view the dashboard, using the configured method (e.g. a redirect to a login page) when there is one
+    private def forbidden!
+      forbidden_method = Skadi.configuration.dashboard_forbidden_method
+      if forbidden_method.present? && respond_to?(forbidden_method, true)
+        send(forbidden_method)
+
+        return if performed?
+      end
+
+      head :forbidden
     end
 
     private def set_dashboard_permissions

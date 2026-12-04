@@ -1,0 +1,129 @@
+require_relative "test_case"
+
+module Skadi::Integration
+  module DashboardController
+    class DashboardsTest < TestCase
+      test "index lists the dashboards" do
+        create :dashboard, name: "Sales", description: "Weekly sales figures"
+        create :dashboard, name: "Traffic"
+
+        get skadi.root_path
+
+        assert_response :ok
+        assert_see "Sales"
+        assert_see "Weekly sales figures"
+        assert_see "Traffic"
+        assert_see "New dashboard"
+      end
+
+      test "index shows an empty state when there are no dashboards" do
+        get skadi.root_path
+
+        assert_response :ok
+        assert_equal 0, Skadi::Dashboard.count
+        assert_see "There are no dashboards yet."
+        assert_see "New dashboard"
+      end
+
+      test "index hides the new dashboard button without edit permission" do
+        ApplicationController.skadi_dashboard_edit = false
+
+        get skadi.root_path
+
+        assert_response :ok
+        refute_see "New dashboard"
+      end
+
+      test "index is forbidden without view permission" do
+        ApplicationController.skadi_dashboard_view = false
+
+        get skadi.root_path
+
+        assert_response :forbidden
+      end
+
+      test "index uses the forbidden method without view permission" do
+        ApplicationController.skadi_dashboard_view = false
+        Skadi.configuration.dashboard_forbidden_method = :redirect_to_auth
+
+        get skadi.root_path
+
+        assert_redirected_to "/auth"
+      end
+
+      test "create adds a blank dashboard and redirects to it" do
+        post skadi.dashboards_path
+
+        dashboard = Skadi::Dashboard.order(:id).last
+        assert_redirected_to skadi.dashboard_path(dashboard)
+        assert_equal "New dashboard", dashboard.name
+        assert_equal 1, dashboard.configuration.length
+        assert_empty dashboard.configuration[0]["children"]
+      end
+
+      test "create is forbidden without edit permission" do
+        ApplicationController.skadi_dashboard_edit = false
+
+        post skadi.dashboards_path
+
+        assert_response :forbidden
+        assert_equal 0, Skadi::Dashboard.count
+      end
+
+      test "show returns not found for an unknown dashboard" do
+        get skadi.dashboard_path(123)
+
+        assert_response :not_found
+      end
+
+      test "show checks view permission before looking up the dashboard" do
+        ApplicationController.skadi_dashboard_view = false
+
+        get skadi.dashboard_path(123)
+
+        assert_response :forbidden
+      end
+
+      test "show uses the forbidden method for an unknown dashboard without view permission" do
+        ApplicationController.skadi_dashboard_view = false
+        Skadi.configuration.dashboard_forbidden_method = :redirect_to_auth
+
+        get skadi.dashboard_path(123)
+
+        assert_redirected_to "/auth"
+      end
+
+      test "data, update and destroy check view permission before looking up the dashboard" do
+        ApplicationController.skadi_dashboard_view = false
+
+        post skadi.dashboard_data_path(123), params: { chart_id: "chart" }, as: :json
+        assert_response :forbidden
+
+        post skadi.dashboard_update_path(123), params: { configuration: Skadi::Dashboard.blank_configuration }, as: :json
+        assert_response :forbidden
+
+        delete skadi.dashboard_path(123)
+        assert_response :forbidden
+      end
+
+      test "destroy deletes the dashboard" do
+        dashboard = create :dashboard
+
+        delete skadi.dashboard_path(dashboard)
+
+        assert_response :ok
+        assert_equal 0, Skadi::Dashboard.count
+      end
+
+      test "destroy is forbidden without edit permission" do
+        ApplicationController.skadi_dashboard_edit = false
+        dashboard = create :dashboard
+
+        delete skadi.dashboard_path(dashboard)
+
+        assert_response :forbidden
+        assert_equal 1, Skadi::Dashboard.count
+      end
+    end
+  end
+end

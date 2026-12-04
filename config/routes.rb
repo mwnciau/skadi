@@ -1,5 +1,5 @@
 Skadi::Engine.routes.draw do
-  root to: "dashboard#show"
+  root to: "dashboard#index"
 
   post "/", to: "tracking#track", as: :tracking_endpoint
 
@@ -8,8 +8,10 @@ Skadi::Engine.routes.draw do
   get "/dashboard.css", to: "asset#dashboard_css", as: :dashboard_css
   get "/dashboard.js", to: "asset#dashboard_js", as: :dashboard_js
 
-  get "/dashboard", to: "dashboard#show", as: :dashboard
-  post "/dashboard/update", to: "dashboard#update", as: :dashboard_update
+  post "/dashboards", to: "dashboard#create", as: :dashboards
 
-  post "/data", to: "dashboard#data", as: :dashboard_data
+  get "/:id", to: "dashboard#show", as: :dashboard
+  delete "/:id", to: "dashboard#destroy"
+  post "/:id/update", to: "dashboard#update", as: :dashboard_update
+  post "/:id/data", to: "dashboard#data", as: :dashboard_data
 end

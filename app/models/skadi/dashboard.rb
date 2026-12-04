@@ -42,6 +42,11 @@ module Skadi
 
     def self.default_configuration = DEFAULT_CONFIGURATION.deep_dup
 
+    # The configuration for a newly created dashboard: a single tab with no charts
+    def self.blank_configuration
+      [ { "id" => SecureRandom.uuid, "title" => "Tab 1", "children" => [] } ]
+    end
+
     def chart_data(chart_id, filters)
       chart_configuration = find_chart_by_id(chart_id) unless chart_id.nil?
 

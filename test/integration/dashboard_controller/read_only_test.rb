@@ -21,7 +21,7 @@ module Skadi::Integration
           query_connections << event.payload[:connection] if event.payload[:sql].include?("skadi_visits")
         end
 
-        post skadi.dashboard_data_path, params: { chart_id: }, as: :json
+        post skadi.dashboard_data_path(create(:dashboard)), params: { chart_id: }, as: :json
 
         assert_response :ok
         assert_not_empty query_connections
@@ -35,7 +35,7 @@ module Skadi::Integration
 
         Skadi::DashboardQuery.stubs(:chart_query).raises(ActiveRecord::ReadOnlyError.new("Write query attempted while in readonly mode"))
 
-        post skadi.dashboard_data_path, params: { chart_id: }, as: :json
+        post skadi.dashboard_data_path(create(:dashboard)), params: { chart_id: }, as: :json
 
         assert_response :unprocessable_content
         assert_equal "Dashboard queries are read only.", JSON.parse(response.body)["error"]
