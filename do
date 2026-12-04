@@ -155,7 +155,7 @@ then
   # Ctrl-C doesn't reach the process inside the container, and would otherwise move the loop on to the next
   # run. Containers are labelled so the trap can remove them and exit. `docker rm -f` is used rather than
   # `docker kill` so the volumes are no longer in use when they are removed.
-  trap 'echo; echo "Stopping test containers"; docker rm -f $(docker ps -q --filter label=skadi-testall) >/dev/null 2>&1; for ruby in 3.3 3.4 4.0; do remove_gem_cache $ruby; done; exit 130' INT TERM
+  trap 'echo; echo "Stopping test containers"; docker rm -f $(docker ps -q --filter label=skadi-testall) >/dev/null 2>&1; for ruby in 3.3 3.4 4.0; do docker volume rm "skadi-gems-$ruby" >/dev/null 2>&1; done; exit 130' INT TERM
 
   # Each run's output is written to a log file on the host so failures can be inspected
   mkdir -p tmp/testall
