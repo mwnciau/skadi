@@ -1,7 +1,7 @@
 import type { DashboardConfig, DashboardDetails } from "../../types";
-import { saveDashboard } from "./requestHandler";
+import { RequestError, saveDashboard } from "./requestHandler";
 
-export type SaveStatus = "idle" | "pending" | "saving" | "error";
+export type SaveStatus = "idle" | "pending" | "saving" | "error" | "conflict";
 
 const SAVE_DELAY_MS = 3000;
 const RETRY_DELAY_MS = 10000;
@@ -24,8 +24,9 @@ export class DashboardSaver {
     this.#getData = getData;
   }
 
+  // After a conflict the changes can no longer be saved, so there is nothing to protect by blocking navigation
   get hasUnsavedChanges() {
-    return this.status !== "idle";
+    return this.status === "pending" || this.status === "saving" || this.status === "error";
   }
 
   schedule() {
@@ -97,6 +98,13 @@ export class DashboardSaver {
         this.#inFlight = false;
 
         if (this.#cancelled) {
+          return;
+        }
+
+        // Someone else has saved the dashboard since it was loaded. Saving again would fail the same way, so stop until the page is reloaded.
+        if (error instanceof RequestError && error.status === 409) {
+          this.#cancelled = true;
+          this.status = "conflict";
           return;
         }
 

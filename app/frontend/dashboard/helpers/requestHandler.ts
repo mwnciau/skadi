@@ -8,6 +8,15 @@ const deleteDashboardPath = callingScript?.dataset?.deleteDashboardPath as strin
 const csrfParam = (document.querySelector("meta[name=csrf-param]") as HTMLMetaElement)?.content;
 const csrfToken = (document.querySelector("meta[name=csrf-token]") as HTMLMetaElement)?.content;
 
+export class RequestError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 const handleResponseError = (response: Response) => {
   return response.text().then((text) => {
     let body = null;
@@ -18,7 +27,7 @@ const handleResponseError = (response: Response) => {
     }
 
     if (!response.ok) {
-      throw new Error(body?.error ?? `Request failed with status ${response.status}\n${text}`);
+      throw new RequestError(body?.error ?? `Request failed with status ${response.status}\n${text}`, response.status);
     }
 
     return body;

@@ -2,6 +2,7 @@
 import { tick, untrack } from "svelte";
 import type { ChartConfig, DashboardDetails, DashboardTabConfig, TabFilters } from "../types.d.ts";
 import Filter from "./components/Filter.svelte";
+import SaveNotification from "./components/SaveNotification.svelte";
 import ChartWrapper from "./dashboardElements/ChartWrapper.svelte";
 import TabEditor from "./editors/TabEditor.svelte";
 import { DashboardSaver } from "./helpers/dashboardSaver.svelte";
@@ -243,15 +244,7 @@ $effect(() => {
   newTab={newTab}
 />
 <main class="w-full mx-auto flex flex-col gap-4 pt-4">
-  {#if saver.status === "pending" || saver.status === "saving"}
-    <div class="fixed bottom-2 right-2 z-10 p-2 bg-ice-50 border border-ice-200 text-ice-700">
-      <p>Saving your changes...</p>
-    </div>
-  {:else if saver.status === "error"}
-    <div class="fixed bottom-2 right-2 z-10 p-2 bg-dawn-50 border border-dawn-200 text-dawn-700">
-      <p>Something went wrong when trying to save the dashboard. Retrying in 10 seconds...</p>
-    </div>
-  {/if}
+  <SaveNotification status={saver.status} />
 
   {#if editingEnabled}
     <div class="flex flex-col gap-4 bg-white p-4">
