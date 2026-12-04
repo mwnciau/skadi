@@ -390,7 +390,7 @@ Consent is stored in the `skadi_visits` table as follows:
 
 ## Dashboard
 
-Skadi includes a dashboard for exploring the data it collects. It is served at the root of the mounted engine, so with the default setup it can be found at `/skadi`.
+Skadi includes dashboards for exploring the data it collects. The root of the mounted engine lists every dashboard, so with the default setup the list can be found at `/skadi` and each dashboard at `/skadi/:id`.
 
 
 ### Permissions
@@ -402,7 +402,7 @@ Skadi.configure do |config|
   # Required: whether the current user can view the dashboard
   config.dashboard_view_controller_method = :skadi_dashboard_can_view
 
-  # Whether the current user can edit tabs, charts and datasets
+  # Whether the current user can create, edit and delete dashboards, tabs, charts and datasets
   config.dashboard_edit_controller_method = :skadi_dashboard_can_edit
 
   # Whether the current user can write raw SQL datasets. See "Restricting dashboard SQL" below
