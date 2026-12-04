@@ -1,6 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
-import type { ChartConfig, DashboardTabConfig, TabFilters } from "../types.d.ts";
+import type { ChartConfig, DashboardDetails, DashboardTabConfig, TabFilters } from "../types.d.ts";
 import Filter from "./components/Filter.svelte";
 import ChartWrapper from "./dashboardElements/ChartWrapper.svelte";
 import TabEditor from "./editors/TabEditor.svelte";
@@ -12,6 +12,13 @@ const callingScript = document.querySelector<HTMLElement>("[data-dashboard-confi
 let tabs = $state<DashboardTabConfig[]>(
   JSON.parse(callingScript.dataset.dashboardConfig as string),
 );
+let details = $state<DashboardDetails>({
+  name: callingScript.dataset.dashboardName ?? "",
+  description: callingScript.dataset.dashboardDescription ?? "",
+});
+// Restored when editing finishes with a blank name, matching what the server keeps
+let lastValidName = details.name as string;
+const dashboardsIndexPath = callingScript.dataset.dashboardsIndexPath as string;
 const canEdit = callingScript.dataset.canEdit === "true";
 const canDangerouslyUseSql = callingScript.dataset.canDangerouslyUseSql === "true";
 
@@ -26,6 +33,14 @@ let tabFilters: TabFilters = $state(untrack(() => ({
 
 let justAddedChartId: string | null = $state(null);
 let editingEnabled: boolean = $state(false);
+
+const finishEditing = () => {
+  if (!details.name?.trim()) {
+    details.name = lastValidName;
+  }
+
+  editingEnabled = false;
+}
 
 let saving: boolean = $state(false);
 let saveError: boolean = $state(false);
@@ -124,7 +139,11 @@ const save = () => {
     saveTimeout = null;
   }
 
-  saveDashboard(tabs)
+  if (details.name?.trim()) {
+    lastValidName = details.name.trim();
+  }
+
+  saveDashboard(tabs, details)
     .then(() => {
       saving = false;
       saveError = false;
@@ -144,8 +163,8 @@ const save = () => {
 let isMounted = false;
 $effect(() => {
   if (!isMounted) {
-    // Deep read tabs so it's marked as a dependency
-    JSON.stringify(tabs);
+    // Deep read tabs and details so they're marked as dependencies
+    JSON.stringify([tabs, details]);
 
     isMounted = true;
 
@@ -155,6 +174,46 @@ $effect(() => {
   save();
 });
 </script>
+
+<div class="sm:sticky z-20 h-0 top-4 w-max ml-auto -mb-4 sm:mb-0">
+  {#if editingEnabled}
+    <button type="button" onclick={finishEditing} class="mt-4 sm:mt-0">
+      Finish editing
+    </button>
+  {:else if canEdit}
+    <button type="button" onclick={() => (editingEnabled = true)} class="mt-4 sm:mt-0">
+      Enable editing
+    </button>
+  {/if}
+</div>
+
+<section class="flex flex-col gap-4 pt-4 pb-2">
+  <a href={dashboardsIndexPath} class="text-sm text-night-700 w-max">← All dashboards</a>
+
+  {#if editingEnabled}
+    <Filter model={details} key="name" trimOnBlur showClear={false}>
+      Dashboard name
+    </Filter>
+    {#if !details.name?.trim()}
+      <p class="-mt-2 help-text text-dawn-700">A dashboard needs a name. Changes to the name are not saved while it is empty.</p>
+    {/if}
+
+    <Filter
+      type="contenteditable"
+      model={details}
+      key="description"
+      placeholder="Enter a description for this dashboard"
+      trimOnBlur
+    >
+      Dashboard description
+    </Filter>
+  {:else}
+    <h1 class="text-night-950 text-2xl font-semibold">{details.name}</h1>
+    {#if details.description}
+      <p class="-mt-3 whitespace-pre-wrap text-gray-600">{details.description}</p>
+    {/if}
+  {/if}
+</section>
 
 <Tabs
   dashboards={tabs}
@@ -174,13 +233,6 @@ $effect(() => {
   {/if}
 
   {#if editingEnabled}
-    <div class="sm:sticky z-10 sm:h-0 top-0 sm:-mb-4">
-      <div class="ml-auto w-max p-4 bg-white">
-        <button type="button" onclick={() => (editingEnabled = false)}>
-          Finish editing
-        </button>
-      </div>
-    </div>
     <div class="flex flex-col gap-4 bg-white p-4">
       {#key selectedTab}
         <TabEditor tabConfig={selectedTabConfig} {onDelete} />
@@ -210,12 +262,6 @@ $effect(() => {
           </div>
         {/if}
       </div>
-
-      {#if canEdit}
-        <button type="button" onclick={() => (editingEnabled = true)}>
-          Enable editing
-        </button>
-      {/if}
     </div>
   {/if}
 
