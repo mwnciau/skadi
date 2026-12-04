@@ -8,6 +8,10 @@ module Skadi
       serve_built_asset("skadi.js")
     end
 
+    def visit_tracking_script
+      serve_built_asset("skadiVisit.js")
+    end
+
     def dashboard_js
       serve_built_asset("dashboard.js")
     end

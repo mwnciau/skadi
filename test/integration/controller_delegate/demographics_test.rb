@@ -36,7 +36,7 @@ module Skadi::Integration
         assert_equal "view", view_demographic.value
         assert_equal 1, view_demographic.count
         assert_equal Date.current, view_demographic.recorded_on
-        assert_equal "/demographics/multiple(.:format)", view_demographic.uri
+        assert_equal "/demographics/multiple", view_demographic.uri
       end
     end
   end

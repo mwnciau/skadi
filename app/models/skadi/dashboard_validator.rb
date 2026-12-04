@@ -283,7 +283,7 @@ module Skadi
           table, _ = field.split(".", 2)
 
           # Ensure that the relevant table is joined
-          if !value["belongs_to"]&.key?(table)
+          if !value["belongs_to"].is_a?(Hash) || !value["belongs_to"].key?(table)
             add_error("#{path}.selects[#{index}]", "#{field.inspect} requires a join with the #{table} table", context:)
           end
         end
@@ -297,7 +297,7 @@ module Skadi
 
       # Early return if the count is defined or is a foreign key on the current dataset
       schema = Schema.database_schema[value["type"].to_sym]
-      return if schema[:counts]&.key?(count_by) || schema[:belongs_to]&.key?(count_by)
+      return if schema.nil? || schema[:counts]&.key?(count_by) || schema[:belongs_to]&.key?(count_by)
 
       # Find the table that has the given count as one of its counts
       owner = schema[:belongs_to]&.keys&.find do |table|

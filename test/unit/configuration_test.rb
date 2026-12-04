@@ -96,10 +96,16 @@ module Skadi::Unit
       assert_values_are_invalid(:query_param_whitelist, [ "string" ], [ :symbol, "string" ], :symbol, { symbol: true }, true, false)
     end
 
-    test "db_connects_to validates" do
-      assert_values_are_valid(:db_connects_to, nil, { database: :primary }, { database: :primary, shards: :all }, { shards: :all })
+    test "database validates" do
+      assert_values_are_valid(:database, nil, :primary, :skadi)
 
-      assert_values_are_invalid(:db_connects_to, {}, { invalid_key: true }, { database: :primary, invalid_key: true }, true, false)
+      assert_values_are_invalid(:database, "primary", { database: :primary }, true, false, 1)
+    end
+
+    test "dashboard_database validates" do
+      assert_values_are_valid(:dashboard_database, nil, :skadi_readonly)
+
+      assert_values_are_invalid(:dashboard_database, "skadi_readonly", { database: :primary }, true, false, 1)
     end
 
     test "store_domain_in_views validates" do
@@ -112,6 +118,18 @@ module Skadi::Unit
       assert_values_are_valid(:max_tracking_payload_size, 1000, 5000, 10000)
 
       assert_values_are_invalid(:max_tracking_payload_size, nil, "1000", 0, true, false)
+    end
+
+    test "tracking_rate_limit validates" do
+      assert_values_are_valid(:tracking_rate_limit, nil, 1, 200, 10000)
+
+      assert_values_are_invalid(:tracking_rate_limit, "200", 0, -1, 1.5, true, false)
+    end
+
+    test "tracking_rate_limit_period validates" do
+      assert_values_are_valid(:tracking_rate_limit_period, 1.second, 1.minute, 1.hour)
+
+      assert_values_are_invalid(:tracking_rate_limit_period, nil, 60, "1 minute", 0.seconds, true)
     end
 
     test "cookie_domain validates" do

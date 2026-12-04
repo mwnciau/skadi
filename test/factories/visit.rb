@@ -15,5 +15,6 @@ FactoryBot.define do
     utm_campaign { nil }
 
     verified { false }
+    cookies_enabled { false }
   end
 end

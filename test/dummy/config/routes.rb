@@ -32,5 +32,13 @@ Rails.application.routes.draw do
     get "multiple", to: "demographics#multiple", as: :multiple_demographics
   end
 
+  scope :system do
+    get "home", to: "system#home", as: :system_home
+    get "other", to: "system#other", as: :system_other
+    get "do_not_track", to: "system#do_not_track", as: :system_do_not_track
+    get "route_tag", to: "system#route_tag", as: :system_route_tag
+    get "turbo.js", to: "system#turbo_js", as: :system_turbo_js
+  end
+
   get "test", to: "tracked#test_action", as: :test
 end

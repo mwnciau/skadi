@@ -26,9 +26,9 @@ module Skadi::Integration
 
       test "null byte handling" do
         # The SQLite driver treats null bytes as the end of string, so we just check that the error is caught
-        dashboard_with_dataset(id: "\u0000")
+        dashboard = dashboard_with_dataset(id: "\u0000")
 
-        post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+        post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
         assert_response :unprocessable_content
         assert_see "SQLite3::SQLException: unrecognized token:"
@@ -39,9 +39,9 @@ module Skadi::Integration
 
         [ :date_from, :date_to ].each do |field|
           INJECTION_STRINGS.each do |value|
-            dashboard_with_chart(id: CHART_ID)
+            dashboard = dashboard_with_chart(id: CHART_ID)
 
-            post skadi.dashboard_data_path, params: { :chart_id => CHART_ID, field => value }, as: :json
+            post skadi.dashboard_data_path(dashboard), params: { :chart_id => CHART_ID, field => value }, as: :json
 
             # The dashboard should be valid and no exception returned
             assert_response :ok
@@ -54,9 +54,9 @@ module Skadi::Integration
 
       test "url page field" do
         [ -1, 0, *INJECTION_STRINGS ].each do |value|
-          dashboard_with_chart(id: CHART_ID, type: "table")
+          dashboard = dashboard_with_chart(id: CHART_ID, type: "table")
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID, page: value }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID, page: value }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[],"resultCount":0,"resultOffset":0}', response.body
@@ -67,9 +67,9 @@ module Skadi::Integration
         create :visit
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_chart(id: CHART_ID, time_series: value)
+          dashboard = dashboard_with_chart(id: CHART_ID, time_series: value)
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :unprocessable_content
           assert_see(/The time_series .* is invalid/)
@@ -81,9 +81,9 @@ module Skadi::Integration
 
         [ :date_from, :date_to ].each do |field|
           INJECTION_STRINGS.each do |value|
-            dashboard_with_chart(:id => CHART_ID, field => value)
+            dashboard = dashboard_with_chart(:id => CHART_ID, field => value)
 
-            post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+            post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
             # The dashboard should be valid and no exception returned
             assert_response :ok
@@ -98,9 +98,9 @@ module Skadi::Integration
         create :event, created_at: "2020-01-06"
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "events", id: value)
+          dashboard = dashboard_with_dataset(type: "events", id: value)
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           # The dashboard should be valid and no exception returned
           assert_response :ok
@@ -114,9 +114,9 @@ module Skadi::Integration
         create :event, created_at: "2020-01-06"
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "events", count_by: value)
+          dashboard = dashboard_with_dataset(type: "events", count_by: value)
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           # The dashboard should be valid and no exception returned
           assert_response :ok
@@ -129,9 +129,9 @@ module Skadi::Integration
       test "dataset split_by" do
         create :event, created_at: "2020-01-06"
 
-        dashboard_with_dataset(type: "events", split_by: INJECTION_STRINGS)
+        dashboard = dashboard_with_dataset(type: "events", split_by: INJECTION_STRINGS)
 
-        post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+        post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
         # The dashboard should be valid and no exception returned
         assert_response :ok
@@ -155,9 +155,9 @@ module Skadi::Integration
             { visits: { filters: [ value ] } },
             { visits: { filters: [ { field: value, operator: "=", value: "" } ] } },
           ].each do |belongs_to|
-            dashboard_with_dataset(type: "events", belongs_to: belongs_to)
+            dashboard = dashboard_with_dataset(type: "events", belongs_to: belongs_to)
 
-            post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+            post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
             assert_response :ok
             assert_see(/\A\{"data":\[/)
@@ -165,18 +165,18 @@ module Skadi::Integration
         end
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "events", belongs_to: { visits: { filters: [ { field: "utm_source", operator: value, value: "" } ] } })
+          dashboard = dashboard_with_dataset(type: "events", belongs_to: { visits: { filters: [ { field: "utm_source", operator: value, value: "" } ] } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :unprocessable_content
           assert_see '{"error":"Unknown operator'
         end
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "events", belongs_to: { visits: { filters: [ { field: "utm_source", operator: "=", value: value } ] } })
+          dashboard = dashboard_with_dataset(type: "events", belongs_to: { visits: { filters: [ { field: "utm_source", operator: "=", value: value } ] } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -187,18 +187,18 @@ module Skadi::Integration
         create :visit
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_chart(id: CHART_ID, type: "table", dataset: build_dataset(selects: value))
+          dashboard = dashboard_with_chart(id: CHART_ID, type: "table", dataset: build_dataset(selects: value))
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[{"error":"No fields selected"}],"resultCount":1,"resultOffset":0}', response.body
         end
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_chart(id: CHART_ID, type: "table", dataset: build_dataset(selects: [ value ]))
+          dashboard = dashboard_with_chart(id: CHART_ID, type: "table", dataset: build_dataset(selects: [ value ]))
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[{"error":"No fields selected"}],"resultCount":1,"resultOffset":0}', response.body
@@ -209,9 +209,9 @@ module Skadi::Integration
         create :visit
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "visits", filters: OPERATORS.map { |operator| { field: "referrer_domain", operator:, value: } })
+          dashboard = dashboard_with_dataset(type: "visits", filters: OPERATORS.map { |operator| { field: "referrer_domain", operator:, value: } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -220,9 +220,9 @@ module Skadi::Integration
 
       test "dataset filter fields" do
         INJECTION_STRINGS.each do |field|
-          dashboard_with_dataset(type: "views", filters: [ { field:, operator: "=", value: "1" } ])
+          dashboard = dashboard_with_dataset(type: "views", filters: [ { field:, operator: "=", value: "1" } ])
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -231,9 +231,9 @@ module Skadi::Integration
 
       test "dataset filter operators" do
         INJECTION_STRINGS.each do |operator|
-          dashboard_with_dataset(type: "views", filters: [ { field: "verified", operator:, value: 1 } ])
+          dashboard = dashboard_with_dataset(type: "views", filters: [ { field: "verified", operator:, value: 1 } ])
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_see "Unknown operator"
         end
@@ -243,9 +243,9 @@ module Skadi::Integration
         create :view
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "views", filters: OPERATORS.map { |operator| { field: "verified", operator:, value: } })
+          dashboard = dashboard_with_dataset(type: "views", filters: OPERATORS.map { |operator| { field: "verified", operator:, value: } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -256,9 +256,9 @@ module Skadi::Integration
         create :event
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "events", filters: OPERATORS.map { |operator| { field: "date", operator:, value: } })
+          dashboard = dashboard_with_dataset(type: "events", filters: OPERATORS.map { |operator| { field: "date", operator:, value: } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -269,9 +269,9 @@ module Skadi::Integration
         create :demographic
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "demographics", filters: OPERATORS.map { |operator| { field: "count", operator:, value: } })
+          dashboard = dashboard_with_dataset(type: "demographics", filters: OPERATORS.map { |operator| { field: "count", operator:, value: } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -283,9 +283,9 @@ module Skadi::Integration
         create :visit
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "visits", filters: OPERATORS.map { |operator| { field: "utm_source", operator:, value: } })
+          dashboard = dashboard_with_dataset(type: "visits", filters: OPERATORS.map { |operator| { field: "utm_source", operator:, value: } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -296,9 +296,9 @@ module Skadi::Integration
         create :view
 
         INJECTION_STRINGS.each do |value|
-          dashboard_with_dataset(type: "views", filters: OPERATORS.map { |operator| { field: "verb", operator:, value: } })
+          dashboard = dashboard_with_dataset(type: "views", filters: OPERATORS.map { |operator| { field: "verb", operator:, value: } })
 
-          post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
           assert_response :ok
           assert_equal '{"data":[]}', response.body
@@ -309,9 +309,9 @@ module Skadi::Integration
         # We are just testing that obvious SQL with side effects is blocked, e.g. UPDATE or DELETE statements. The reason the sql dataset type is dangerous is because functions can have real side-effects and it's not feasible to detect and block them without writing a full SQL parser, which we're not going to do. The risk is on the developer who dangerously enabled SQL.
         create :visit
 
-        dashboard_with_dataset(type: "sql", sql: "DELETE FROM skadi_visits WHERE 1=1 OR 1='date split count'")
+        dashboard = dashboard_with_dataset(type: "sql", sql: "DELETE FROM skadi_visits WHERE 1=1 OR 1='date split count'")
 
-        post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+        post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
         # The side effect should not have run
         assert_equal 1, Skadi::Visit.count
@@ -323,9 +323,9 @@ module Skadi::Integration
       test "table chart sql dataset with obvious side effects" do
         create :visit
 
-        dashboard_with_chart(id: CHART_ID, type: "table", dataset: build_dataset(type: "sql", sql: "DELETE FROM skadi_visits WHERE 1=1 OR 1='date split count'"))
+        dashboard = dashboard_with_chart(id: CHART_ID, type: "table", dataset: build_dataset(type: "sql", sql: "DELETE FROM skadi_visits WHERE 1=1 OR 1='date split count'"))
 
-        post skadi.dashboard_data_path, params: { chart_id: CHART_ID }, as: :json
+        post skadi.dashboard_data_path(dashboard), params: { chart_id: CHART_ID }, as: :json
 
         # The side effect should not have run
         assert_equal 1, Skadi::Visit.count

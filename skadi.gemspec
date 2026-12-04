@@ -45,11 +45,16 @@ Gem::Specification.new do |s|
   s.add_dependency "rails", ">= 7.2"
 
   # Gems to enhance testing
-  s.add_development_dependency "appraisal", "~> 2.0"
   s.add_development_dependency "factory_bot_rails", "~> 6.0"
   # Pinned to 5 because older versions of rails raise an error for minitest 6
   s.add_development_dependency "minitest", "~> 5.0"
   s.add_development_dependency "mocha", "~> 3.0"
+
+  # Gems for system tests
+  s.add_development_dependency "capybara", "~> 3.0"
+  s.add_development_dependency "cuprite", "~> 0.17"
+  s.add_development_dependency "database_cleaner-active_record", "~> 2.0"
+  s.add_development_dependency "turbo-rails", "~> 2.0"
 
   # Gems to enforce coding-standards
   s.add_development_dependency "rubocop-rails-omakase", "~> 1.0"

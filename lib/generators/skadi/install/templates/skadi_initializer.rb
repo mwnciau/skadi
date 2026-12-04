@@ -32,6 +32,16 @@ Skadi.configure do |config|
   # config.dashboard_edit_controller_method = :skadi_dashboard_can_edit
   # config.dashboard_dangerously_use_sql_controller_method = :skadi_dashboard_can_dangerously_use_sql
 
+  # Method to call when the user is forbidden trying to view the dashboard. Can
+  # be used to redirect to an auth page. Falls back to `head :forbidden`.
+  # config.dashboard_forbidden_method = :redirect_to_auth
+
+  # Rate limit for the tracking endpoint, per IP address. Each page view sends
+  # at least two requests. Set the limit to nil to disable. Defaults to 200
+  # requests per minute.
+  #
+  # config.tracking_rate_limit = 200
+  # config.tracking_rate_limit_period = 1.minute
 
   # Add custom fields to the events table in the Skadi dashboard.
   # @see [Skadi::Schema]

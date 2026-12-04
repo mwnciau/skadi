@@ -1,10 +1,11 @@
-// Define these non-constant variables first so the minifier can group all the consts together
-let demographics: SkadiDemographic[] = [];
-let events: SkadiEvent[] = [];
-let largestContentfulPaint: number = -1;
-let requestTimeout: number | null | undefined;
-let exitPage: string | undefined;
-let useExitPage: boolean = false;
+// biome-ignore lint/correctness/noUnusedVariables: this is actually used, but hidden by the weird window variable
+interface Window {
+  skadi?: {
+    event: (name: string, properties: Record<string, unknown>, sensitive?: boolean) => void;
+    demographic: (name: string, value: string, actionSpecific?: boolean) => void;
+    consent: (newConsent: Consent) => void;
+  };
+}
 
 type Consent = {
   cookie?: boolean;
@@ -12,30 +13,14 @@ type Consent = {
   user?: boolean;
 };
 
-// biome-ignore lint/correctness/noUnusedVariables: this is actually used, but hidden by the weird window variable
-interface Window {
-  skadi?: {
-    event: (name: string, properties: Record<string, unknown>) => void;
-    demographic: (name: string, value: string, isPageSpecific: boolean) => void;
-    consent: (newConsent: Consent) => void;
-  };
-}
-
-let consent: Consent = {};
-
-// The minifier doesn't automatically shorten these variables, so we make a local variable to force it to
-const _window = window;
-const _document = document;
-
 type SkadiOptions = {
   // The URI for the current page to be appended to view-specific demographic data
   uri: string;
   // The URL to send data to
   endpoint: string;
   // The view's view_token
-  view: string;
-  // Whether to send visit demographics
-  visit?: "1" | null;
+  view?: string;
+  user?: string;
 };
 
 type SkadiDemographic = {
@@ -47,21 +32,42 @@ type SkadiDemographic = {
 type SkadiEvent = {
   name: string;
   properties: Record<string, unknown>;
+  sensitive: boolean | undefined;
 };
 
-const options: SkadiOptions = {
-  // @ts-expect-error currentScript is not null because we control how this script is included
-  ...(_document.currentScript.dataset as SkadiOptions),
+// Define these non-constant variables first so the minifier can group all the consts together
+let demographics: SkadiDemographic[] = [];
+let events: SkadiEvent[] = [];
+let largestContentfulPaint: number = -1;
+let requestTimeout: number | null | undefined;
+let exitPage: string | undefined;
+let options: SkadiOptions;
+let turboLoaded: boolean | undefined;
+
+let consent: Consent | undefined;
+
+// The minifier doesn't automatically shorten these variables, so we make a local variable to force it to
+const _window = window;
+const _document = document;
+const _addEventListener = _window.addEventListener;
+
+const setOptions = () => {
+  options = ((_document.querySelector("meta[name=skadi]") as HTMLMetaElement)?.dataset ?? {}) as SkadiOptions;
 };
+setOptions();
 
 const queueRequest = () => {
   requestTimeout ??= setTimeout(sendRequest, 500);
 };
 
-const sendRequest = () => {
+const sendRequest = (useExitPage = false) => {
   if (requestTimeout) {
     clearTimeout(requestTimeout);
     requestTimeout = null;
+  }
+
+  if (!options.view && !consent) {
+    return;
   }
 
   const result = navigator.sendBeacon(
@@ -70,6 +76,7 @@ const sendRequest = () => {
       [
         JSON.stringify({
           view: options.view,
+          user: options.user,
           demographics,
           events,
           consent,
@@ -84,72 +91,61 @@ const sendRequest = () => {
   if (result) {
     demographics = [];
     events = [];
-    consent = {};
-
-    // Note: no need to set useExitPage here as it is only set as the page is being unloaded.
+    consent = undefined;
   }
 };
 
-const bucketise = (value: number, buckets: [number, number, number, number]): string | null => {
-  // Zero or negative values should not be appearing so are likely an edge-case browser behaviour we can discard
-  if (value <= 0) {
-    return null;
-  }
-
-  if (value < buckets[0]) {
-    return `< ${buckets[0]}ms`;
-  }
-
-  for (let i = 1; i < buckets.length; i++) {
-    if (value <= (buckets[i] as number)) {
-      return `${buckets[i - 1]}ms to ${buckets[i]}ms`;
-    }
-  }
-
-  return `> ${buckets[3]}ms`;
+const toNext100 = (value: number): string | null => {
+  return value > 0 ? `${Math.ceil(value / 100) * 100}ms` : null;
 };
 
-const addDemographic = (name: string, value: string | boolean | null, viewDemographic: boolean = false) => {
-  if (value === null) {
+const addDemographic = (name: string, value: string | boolean | null, actionSpecific: boolean = false) => {
+  if (!options.view || value === null) {
     return;
   }
 
   const demographic: SkadiDemographic = { name, value: value.toString() };
 
-  if (viewDemographic) {
+  if (actionSpecific) {
     demographic.uri = options.uri;
   }
 
   demographics.push(demographic);
 };
 
-// The largest contentful paint is triggered multiple times during a page load, so we need to use the Observer API to keep track of each LCP as the page loads.
-new PerformanceObserver((entryList) => {
-  const entries = entryList.getEntries();
-  const lastEntry = entries.at(-1);
-  if (lastEntry) {
-    largestContentfulPaint = lastEntry.startTime;
+const observer = new PerformanceObserver((entryList) => {
+  for (const entry of entryList.getEntries()) {
+    if (entry.entryType === "paint") {
+      if (entry.name === "first-contentful-paint") {
+        addDemographic("FCP", toNext100(entry.startTime), true);
+      }
+    } else {
+      // The largest contentful paint is triggered multiple times during a page load, so we keep the latest. Entries are sorted by start time.
+      largestContentfulPaint = entry.startTime;
+    }
   }
-}).observe({ type: `largest-contentful-paint`, buffered: true });
+});
 
-new PerformanceObserver((entryList, observer) => {
-  const paintTiming = entryList.getEntriesByName(`first-contentful-paint`)[0];
+const observe = (type: string) => observer.observe({ type, buffered: true });
+observe("paint");
+observe("largest-contentful-paint");
 
-  if (paintTiming) {
-    addDemographic("FCP", bucketise(paintTiming.startTime, [1000, 1800, 3000, 4500]), true);
-    observer.disconnect();
-  }
-}).observe({ type: "paint", buffered: true });
+// Queue a beacon on page load to send the FCP and also verify the view
+_addEventListener("load", queueRequest);
 
-_window.addEventListener("load", () => {
-  if (options.visit === "1") {
-    addDemographic("Timezone", Intl.DateTimeFormat().resolvedOptions().timeZone);
-    addDemographic("Locale", Intl.NumberFormat().resolvedOptions().locale);
-    addDemographic("Screen size", `${_window.innerWidth}x${_window.innerHeight}`);
-    addDemographic("Input device", _window.matchMedia("(pointer: fine)").matches ? "mouse" : "touch");
+_addEventListener("turbo:load", () => {
+  if (!turboLoaded) {
+    turboLoaded = true;
+    return;
   }
 
-  // Always send a beacon on page load to send the FCP and also verify the view
+  // Send a final request for the previous page
+  sendRequest(true);
+
+  exitPage = undefined;
+  setOptions();
+
+  // Queue a beacon to verify the new view if it is tracked
   queueRequest();
 });
 
@@ -166,15 +162,15 @@ _document.addEventListener("click", (event: MouseEvent) => {
   }
 });
 
-_window.addEventListener("pagehide", () => {
-  addDemographic("LCP", bucketise(largestContentfulPaint, [1500, 2500, 4000, 6000]), true);
+_addEventListener("pagehide", () => {
+  if (!turboLoaded) {
+    addDemographic("LCP", toNext100(largestContentfulPaint), true);
+  }
 
-  // Flags that the page is unloading so the beacon sends the exit page
-  useExitPage = true;
-  sendRequest();
+  sendRequest(true);
 });
 
-_window.addEventListener("visibilitychange", () => {
+_addEventListener("visibilitychange", () => {
   // Ensure any queued beacon is sent immediately if the user switches tab
   if (requestTimeout) {
     sendRequest();
@@ -182,12 +178,14 @@ _window.addEventListener("visibilitychange", () => {
 });
 
 _window.skadi = {
-  event: (name: string, properties: Record<string, unknown> = {}) => {
-    events.push({ name, properties });
-    queueRequest();
+  event: (name: string, properties: Record<string, unknown> = {}, sensitive: boolean | undefined) => {
+    if (options.view) {
+      events.push({ name, properties, sensitive });
+      queueRequest();
+    }
   },
-  demographic: (name: string, value: string, isPageSpecific: boolean = false) => {
-    addDemographic(name, value, isPageSpecific);
+  demographic: (name: string, value: string, actionSpecific: boolean | undefined) => {
+    addDemographic(name, value, actionSpecific);
     queueRequest();
   },
   consent: (newConsent: Consent) => {

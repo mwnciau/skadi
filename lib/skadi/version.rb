@@ -1,3 +1,3 @@
 module Skadi
-  VERSION = "0.4.0.beta.6"
+  VERSION = "1.0.0"
 end

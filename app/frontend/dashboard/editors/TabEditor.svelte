@@ -15,6 +15,7 @@ let confirmDelete: boolean = $state(false);
   key="title"
   allowEmpty
   trimOnBlur
+  showClear={false}
 >
   Tab name
 </Filter>
@@ -47,7 +48,7 @@ let confirmDelete: boolean = $state(false);
 
 <div class="flex gap-2 mt-4">
   {#if confirmDelete}
-    <button type="button" class="bg-dawn-100" onclick={onDelete}>Yes, delete this dashboard and all its charts</button>
+    <button type="button" class="bg-dawn-100" onclick={onDelete}>Yes, delete this tab and all its charts</button>
     <button type="button" class="ghost text-gray-600" onclick={() => (confirmDelete = false)}>Cancel</button>
   {:else}
     <button type="button" class="bg-dawn-100" onclick={() => (confirmDelete = true)}>Delete this tab</button>

@@ -1,3 +1,26 @@
+## 1.0.0 [2026-12-04]
+- Add multiple dashboards: `/skadi` lists the dashboards, and users with edit permission can create, rename, describe and delete them
+- Reject dashboard saves based on an outdated version, so editors can't overwrite each other's changes. Saves are now debounced and sent one at a time.
+- Add `dashboard_database` configuration option to run dashboard queries on a separate (e.g. read-only) connection
+- Add `dashboard_forbidden_method` configuration option, e.g. to redirect forbidden users to a login page
+- Add `tracking_rate_limit` and `tracking_rate_limit_period` configuration options, and raise the default rate limit to 200 requests per minute
+- Add `ControllerDelegate#consent` to match the frontend API
+- Allow consent to be updated on pages without a tracked view, including `do_not_track` pages
+- Fix user consent not applying immediately
+- Fix dashboard visit datasets not including visits with users
+- Fix dashboard validator crashing on some malformed configurations
+- Fix model configuration resetting when code is reloaded (e.g. in development)
+- Remove `(.:format)` from tracked URIs
+- Tracking script: split into separate view and visit scripts, with the visit script only loaded for new visits
+- Tracking script: fix loading with Turbo
+- Tracking script: read tag data from a meta tag
+- Tracking script: fix beacons being sent on `do_not_track` pages
+- Tracking script: ignore non-boolean values passed to `skadi.consent`
+- Tracking script: round timings up to the next 100ms
+- Tracking script: add the sensitive event parameter
+- Development: add system tests
+- Development: remove the appraisal gem and rework the testall script
+
 ## 0.4.0.beta.6 [2026-09-29]
 - Remove restrictions on SQL for table datasets
 

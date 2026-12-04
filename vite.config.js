@@ -9,6 +9,7 @@ export default defineConfig({
       input: {
         dashboard: resolve(__dirname, "app/frontend/dashboard.ts"),
         skadi: resolve(__dirname, "app/frontend/skadi.ts"),
+        skadiVisit: resolve(__dirname, "app/frontend/skadiVisit.ts"),
       },
       // Don't hash filenames — Rails asset pipeline handles that
       output: {

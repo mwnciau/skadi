@@ -224,7 +224,7 @@ const clearValue = () => {
       {rightLabel}
     </div>
   {:else if type === "string" || type === "text"}
-    <div class="relative flex">
+    <div class="relative flex w-max">
       <input
         type="text"
         onblur={onBlur}

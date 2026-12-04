@@ -48,7 +48,7 @@ module Skadi
               tracked: {
                 **SELECT_FILTER_AND_SPLIT,
                 type: :boolean,
-                sql: "(skadi_visits.tracking_token IS NOT NULL)",
+                sql: "(skadi_visits.tracking_token IS NOT NULL OR skadi_visits.user_id IS NOT NULL)",
                 description: "Whether the visit is tracked across multiple views and events using a cookie or anonymity set.",
               },
               cookies_enabled: {

@@ -95,6 +95,12 @@ export type ChartFilters = {
 // Note: any changes to this type need to be mirrored in the backend validator app/models/skadi/dashboard_validator.rb
 export type DashboardConfig = DashboardTabConfig[];
 
+export type DashboardDetails = {
+  // Optional because the Filter component deletes the key when the field is cleared
+  name?: string;
+  description?: string;
+};
+
 export type ChartDataPoint = { x: string | null; y: number | null };
 export type RawChartResponseData = {
   id: string;

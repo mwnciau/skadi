@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Skadi system test</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <% if @use_turbo %>
+      <script type="module" src="<%= system_turbo_js_path %>"></script>
+    <% end %>
+    <%= skadi_tag(@skadi_tag_type || :inline) %>
+  </head>
+  <body>
+    <%= yield %>
+  </body>
+</html>

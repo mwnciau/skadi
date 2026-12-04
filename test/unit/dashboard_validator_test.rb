@@ -389,6 +389,16 @@ module Skadi::Unit
       assert_dataset_error('selects[0] "visits.utm_source" requires a join with the visits table', type: "views", selects: [ "visits.utm_source" ])
     end
 
+    test "validates selects when belongs_to is not a hash" do
+      assert_dataset_error("belongs_to must be a hash", type: "views", belongs_to: [], selects: [ "visits.utm_source" ])
+      assert_dataset_error('selects[0] "visits.utm_source" requires a join with the visits table', type: "views", belongs_to: [], selects: [ "visits.utm_source" ])
+    end
+
+    test "validates selects reports every unjoined select" do
+      assert_dataset_error('selects[0] "visits.utm_source" requires a join with the visits table', type: "views", selects: [ "visits.utm_source", "visits.utm_medium" ])
+      assert_dataset_error('selects[1] "visits.utm_medium" requires a join with the visits table', type: "views", selects: [ "visits.utm_source", "visits.utm_medium" ])
+    end
+
     ##############################
     #     Schema belongs_to      #
     ##############################
@@ -510,6 +520,11 @@ module Skadi::Unit
 
     test "validates sql dataset unknown key" do
       assert_dataset_error("numerator is not a valid key", numerator: "numerator", type: "sql")
+    end
+
+    test "validates count_by on datasets without a schema" do
+      assert_dataset_error("count_by is not a valid key", type: "sql", sql: VALID_SQL, count_by: "visitors")
+      assert_dataset_error("count_by is not a valid key", type: "percentage", numerator: "dataset-1", denominator: "dataset-1", count_by: "visitors")
     end
 
     #################################

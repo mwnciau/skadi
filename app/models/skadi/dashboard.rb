@@ -6,6 +6,7 @@ module Skadi
     class UnsupportedOperatorError < Error; end
     class DatasetConfigurationError < Error; end
 
+    validates :name, presence: true
     validates_with DashboardValidator
 
     # Used by the validator to prevent the unauthorised use of SQL, while allowing existing charts that use SQL to be duplicated.
@@ -41,6 +42,17 @@ module Skadi
     ].freeze
 
     def self.default_configuration = DEFAULT_CONFIGURATION.deep_dup
+
+    # The configuration for a newly created dashboard: a single tab with no charts
+    def self.blank_configuration
+      [ { "id" => SecureRandom.uuid, "title" => "Tab 1", "children" => [] } ]
+    end
+
+    # Formats a time for comparing dashboard versions. Microseconds are kept so that saves within the same second are distinguishable.
+    def self.timestamp(time) = time.utc.iso8601(6)
+
+    # Sent to the frontend and back on each save, so a save based on an outdated version can be rejected
+    def updated_at_timestamp = self.class.timestamp(updated_at)
 
     def chart_data(chart_id, filters)
       chart_configuration = find_chart_by_id(chart_id) unless chart_id.nil?

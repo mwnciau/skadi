@@ -1,0 +1,7 @@
+<h1>Page: Home</h1>
+
+<%= link_to "Other page", system_other_path %>
+<%= link_to "Do not track page", system_do_not_track_path %>
+<%= link_to "Side-effect link", system_other_path, onClick: "window.skadi.event('side-effect link clicked');window.skadi.demographic('side-effect link clicked', '1', true)" %>
+<%= link_to "Route tag", system_route_tag_path %>
+<%= link_to "External page", "https://example.com" %>

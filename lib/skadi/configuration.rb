@@ -91,16 +91,16 @@ module Skadi
     attr_accessor :max_url_length
     validates(:max_url_length, "Integer", default: 2048) { |it| it.is_a?(Integer) && it >= 0 }
 
-    # The database connection to use for Skadi models
-    # @see ActiveRecord::ConnectionHandling.connects_to
-    # @return [Hash, nil]
-    attr_accessor :db_connects_to
-    validates(:db_connects_to, "Hash compatible with ActiveRecord::ConnectionHandling#connects_to", default: nil) do |it|
-      next true if it.nil?
+    # The name of a database.yml entry to store Skadi's tables in. Defaults to nil, which shares the application's database connection.
+    # @return [Symbol, nil]
+    attr_accessor :database
+    validates(:database, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
 
-      allowed_keys = [ :database, :shards ].freeze
-      it.is_a?(Hash) && !it.empty? && it.keys.all? { |key| allowed_keys.include?(key) }
-    end
+    # The name of a database.yml entry to run dashboard queries on. Point this at a connection using a read-only database user to restrict
+    # user-supplied dashboard SQL; see the README. Defaults to nil, which runs dashboard queries on the same connection as everything else.
+    # @return [Symbol, nil]
+    attr_accessor :dashboard_database
+    validates(:dashboard_database, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
 
     # Whether to store the domain when tracking views. Can be useful when using multiple domains or subdomains. Defaults to false.
     # @return [Boolean]
@@ -111,6 +111,18 @@ module Skadi
     # @return [Integer]
     attr_accessor :max_tracking_payload_size
     validates(:max_tracking_payload_size, "integer", default: 1_024) { |it| it.is_a?(Integer) && it > 0 }
+
+    # The maximum number of requests to the tracking endpoint allowed per IP address within the :tracking_rate_limit_period. Each page view sends at least two
+    # requests, so many users sharing one IP address (e.g. an office) may need a higher limit. The counter is stored in Rails.cache, so a NullStore disables the
+    # limit. Set to nil to disable rate limiting. Defaults to 200.
+    # @return [Integer, nil]
+    attr_accessor :tracking_rate_limit
+    validates(:tracking_rate_limit, "Integer or nil", default: 200) { |it| it.nil? || (it.is_a?(Integer) && it > 0) }
+
+    # The period over which the :tracking_rate_limit applies. Defaults to 1 minute.
+    # @return [ActiveSupport::Duration]
+    attr_accessor :tracking_rate_limit_period
+    validates(:tracking_rate_limit_period, "ActiveSupport::Duration", default: 1.minute) { |it| it.is_a?(ActiveSupport::Duration) && it > 0 }
 
     # The domain to use when setting cookies. Set to include subdomains. Defaults to nil, which will not specify a domain when setting a cookie.
     # @return [String, nil]
@@ -147,6 +159,11 @@ module Skadi
     # @return [Symbol, nil]
     attr_accessor :dashboard_dangerously_use_sql_controller_method
     validates(:dashboard_dangerously_use_sql_controller_method, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
+
+    # Method in the host application's ApplicationController that is called when the user attempts to visit the dashboard but is forbidden. This should be used to redirect to an auth page. `head :forbidden` is used if this is nil or returns nil. Defaults to nil.
+    # @return [Symbol, nil]
+    attr_accessor :dashboard_forbidden_method
+    validates(:dashboard_forbidden_method, "Symbol or nil", default: nil) { |it| it.nil? || it.is_a?(Symbol) }
 
     # Use this to add custom fields to the events dataset in the dashboard. This should be set to a hash with values of the format:
     #   {

@@ -56,5 +56,34 @@ module Skadi::Unit
 
       Skadi::Engine.validate_cache_store!
     end
+
+    test "warns when dashboard SQL is enabled without a dashboard database" do
+      Skadi.configuration.dashboard_dangerously_use_sql_controller_method = :can_use_sql
+      Rails.logger.expects(:warn).with(regexp_matches(/dashboard SQL is enabled but no dashboard_database is configured/))
+
+      Skadi::Engine.validate_dashboard_sql_connection!
+    end
+
+    test "does not warn when dashboard SQL is enabled with a dashboard database" do
+      Skadi.configuration.dashboard_dangerously_use_sql_controller_method = :can_use_sql
+      Skadi.configuration.dashboard_database = :skadi_readonly
+      Rails.logger.expects(:warn).times(0)
+
+      Skadi::Engine.validate_dashboard_sql_connection!
+    end
+
+    test "does not warn when dashboard SQL is disabled" do
+      Rails.logger.expects(:warn).times(0)
+
+      Skadi::Engine.validate_dashboard_sql_connection!
+    end
+
+    test "does not warn about dashboard SQL in development" do
+      Rails.env = "development"
+      Skadi.configuration.dashboard_dangerously_use_sql_controller_method = :can_use_sql
+      Rails.logger.expects(:warn).times(0)
+
+      Skadi::Engine.validate_dashboard_sql_connection!
+    end
   end
 end

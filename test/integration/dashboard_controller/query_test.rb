@@ -480,9 +480,10 @@ module Skadi::Integration
         # `controller_and_action` is not marked as filterable so it should be ignored
         dataset = build_dataset(type: "views", filters: [ { field: "controller_and_action", operator: "=", value: "one::two" } ])
         chart = build_chart(id: "chart", dataset: dataset)
-        build_dashboard(tab: build_tab(chart:)).save!(validate: false)
+        dashboard = build_dashboard(tab: build_tab(chart:))
+        dashboard.save!(validate: false)
 
-        assert_results 2, chart_id: "chart"
+        assert_results 2, dashboard:, chart_id: "chart"
       end
 
       test "only fields marked with split: true can be split" do
@@ -658,12 +659,13 @@ module Skadi::Integration
 
       def results_for_chart(chart, validate: true)
         if validate
-          post skadi.dashboard_data_path, params: { configuration: chart }, as: :json
+          post skadi.dashboard_data_path(create(:dashboard)), params: { configuration: chart }, as: :json
         else
           Skadi::Dashboard.delete_all
-          build_dashboard(tab: build_tab(chart:)).save!(validate: false)
+          dashboard = build_dashboard(tab: build_tab(chart:))
+          dashboard.save!(validate: false)
 
-          post skadi.dashboard_data_path, params: { chart_id: chart["id"] }, as: :json
+          post skadi.dashboard_data_path(dashboard), params: { chart_id: chart["id"] }, as: :json
 
           # Clean up the database after adding a potentially invalid chart
           Skadi::Dashboard.delete_all
@@ -675,8 +677,8 @@ module Skadi::Integration
         return raw["data"]
       end
 
-      def assert_results(count, **params)
-        post skadi.dashboard_data_path, params: { **params }, as: :json
+      def assert_results(count, dashboard: create(:dashboard), **params)
+        post skadi.dashboard_data_path(dashboard), params: { **params }, as: :json
 
         assert_response :ok
         results = JSON.parse(response.body)

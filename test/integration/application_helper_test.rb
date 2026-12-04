@@ -9,7 +9,7 @@ module Skadi::Integration
   end
 
   class DummySkadi
-    attr_accessor :visit, :view, :new_visit, :do_not_track
+    attr_accessor :visit, :view, :new_visit, :do_not_track, :logged_in_user
 
     def initialize(visit, view)
       @visit = visit
@@ -39,14 +39,16 @@ module Skadi::Integration
     end
 
     private def generic_tests(tag_src)
-      tag = Nokogiri::HTML.fragment(tag_src).children.first
-      tag_name = tag.name
-      tag_attributes = tag.attributes.transform_values(&:value)
+      meta, tag = Nokogiri::HTML.fragment(tag_src).children
+      meta_attributes = meta.attributes.transform_values(&:value)
 
-      assert_equal "script", tag_name
-      assert_equal "/skadi/", tag_attributes["data-endpoint"]
-      assert_equal @view.token, tag_attributes["data-view"]
-      assert_equal "12345-this-is-a-nonce", tag_attributes["nonce"]
+      assert_equal "meta", meta.name
+      assert_equal "skadi", meta_attributes["name"]
+      assert_equal "/skadi/", meta_attributes["data-endpoint"]
+      assert_equal @view.token, meta_attributes["data-view"]
+
+      assert_equal "script", tag.name
+      assert_equal "12345-this-is-a-nonce", tag.attributes["nonce"].value
 
       tag
     end
@@ -82,15 +84,17 @@ module Skadi::Integration
       end
     end
 
-    test "do no track" do
+    test "do not track" do
       @dummy.skadi.visit = nil
       @dummy.skadi.view = nil
       @dummy.skadi.new_visit = false
       @dummy.skadi.do_not_track = true
+      @dummy.skadi.logged_in_user = create(:user)
 
       result = skadi_tag(:route)
 
-      assert_nil result
+      refute_match "data-view", result
+      assert_match "data-user", result
     end
   end
 end

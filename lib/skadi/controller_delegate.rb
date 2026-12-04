@@ -111,6 +111,8 @@ module Skadi
     # Disable tracking for the current request
     def do_not_track!
       @do_not_track = true
+      @view = @visit = nil
+      @new_visit = false
     end
 
     # Create or increment a demographic with a given name or value. If the action_specific parameter
@@ -132,7 +134,7 @@ module Skadi
       raise ArgumentError.new "Skadi::ControllerDelegate.demographic expects String as first parameter, got #{name.is_a?(String) ? "empty string" : name.class.name}" unless name.is_a?(String) && name.present?
       raise ArgumentError.new "Skadi::ControllerDelegate.demographic expects String as second parameter, got #{value.is_a?(String) ? "empty string" : value.class.name}" unless value.is_a?(String) && value.present?
 
-      demographic = { name:, value:, uri: action_specific ? (uri || request.route_uri_pattern) : nil }
+      demographic = { name:, value:, uri: action_specific ? (uri || request.route_uri_pattern&.delete_suffix("(.:format)")) : nil }
 
       @demographics << demographic
     end
@@ -155,6 +157,21 @@ module Skadi
       @events << event
     end
 
+    # Set consent for tracking across all consent types in one call. Each parameter is optional;
+    # omitting one (or passing nil) leaves that consent type unchanged. E.g.:
+    #
+    #   skadi.consent(cookie: true, anonymity_set: false, user: true)
+    #
+    # @param [TrueClass, FalseClass, nil] anonymity_set
+    # @param [TrueClass, FalseClass, nil] cookie
+    # @param [TrueClass, FalseClass, nil] user
+    def consent(anonymity_set: nil, cookie: nil, user: nil, user_id: nil)
+      # Only make changes for explicitly set consents. Ignores nil or invalid content.
+      anonymity_set_consent!(anonymity_set) if anonymity_set == true || anonymity_set == false
+      cookie_consent!(cookie) if cookie == true || cookie == false
+      user_consent!(user, user_id:) if user == true || user == false
+    end
+
     # Set consent for tracking by anonymity set
     # @param [TrueClass, FalseClass] consent
     def anonymity_set_consent!(consent)
@@ -168,20 +185,17 @@ module Skadi
           @visit.tracking_token ||= anonymity_set
         else
           # Build the visit without the request, because the current request is likely not the original first request
-          @visit = Visit.build_from(anonymity_set)
+          @visit = Visit.build_from(anonymity_set, cookies_enabled: cookie_consent?)
           @view.visit = @visit if @view
         end
       else
         cookie_manager.use_anonymity_sets = false
 
-        return if @visit.nil?
+        # Delete the anonymity set from the db so existing data is anonymised instantly
+        # Note: this needs to be a DB update because there may be other visits outside the visit limit
+        Skadi::Visit.where(tracking_token: anonymity_set).update_all(tracking_token: nil)
 
-        # Check to see if the currrent visit is using an anonymity set
-        if @visit&.tracking_token && !@visit.cookies_enabled
-          # If so, delete it from the db so existing data is anonymised instantly
-          # Note: this needs to be a DB update because there may be other visits outside the visit limit
-          Skadi::Visit.where(tracking_token: anonymity_set).update_all(tracking_token: nil)
-
+        if @visit
           # Update the local instance of the visit if it uses anonymity sets so it doesn't get re-set when saved
           @visit.tracking_token = nil if @visit.tracking_token == anonymity_set
         end
@@ -235,8 +249,8 @@ module Skadi
 
     # Set consent for tracking by logged in user
     # @param [TrueClass, FalseClass] consent
-    def user_consent!(consent)
-      tracked_user_id = @visit&.user_id || logged_in_user&.id
+    def user_consent!(consent, user_id: nil)
+      tracked_user_id = user_id || @visit&.user_id || logged_in_user&.id
 
       if consent
         cookie_manager.track_users = true
@@ -246,7 +260,7 @@ module Skadi
             @visit.user_id = tracked_user_id
           else
             # Build the visit without the request, because the current request is likely not the original first request
-            @visit = Visit.build_from(nil, tracked_user_id)
+            @visit = Visit.build_from(nil, tracked_user_id, cookies_enabled: cookie_consent?)
             @view.visit = @visit if @view
           end
         end
@@ -270,6 +284,17 @@ module Skadi
 
       # There is no explicit consent or opt-out, so we use the configured default value
       return Skadi.configuration.track_users
+    end
+
+    def logged_in_user
+      return @logged_in_user if defined?(@logged_in_user)
+
+      return nil if Skadi.configuration.user_controller_method.nil?
+      return nil unless controller.respond_to?(Skadi.configuration.user_controller_method, true)
+
+      @logged_in_user = controller.send(Skadi.configuration.user_controller_method)
+
+      return @logged_in_user
     end
 
     private def build_visit
@@ -305,7 +330,7 @@ module Skadi
       # Only create a visit if we have some useful data or way of tracking users across pages
       return unless tracking_token || user || has_utm_params || has_external_referrer
 
-      @visit = Visit.build_from(tracking_token, user&.id, request)
+      @visit = Visit.build_from(tracking_token, user&.id, request, cookies_enabled: cookie_consent?)
       @new_visit = true
     end
 
@@ -336,18 +361,7 @@ module Skadi
       return unless Skadi.configuration.count_bots
 
       # We manually queue it to avoid the `untracked_bot?` early return of #demographic
-      @demographics << { name: "Traffic type", value: user_agent.bot? ? "Bot" : "Human", uri: request.route_uri_pattern }
-    end
-
-    private def logged_in_user
-      return @logged_in_user if defined?(@logged_in_user)
-
-      return nil if Skadi.configuration.user_controller_method.nil?
-      return nil unless controller.respond_to?(Skadi.configuration.user_controller_method, true)
-
-      @logged_in_user = controller.send(Skadi.configuration.user_controller_method)
-
-      return @logged_in_user
+      @demographics << { name: "Traffic type", value: user_agent.bot? ? "Bot" : "Human", uri: request.route_uri_pattern&.delete_suffix("(.:format)") }
     end
   end
 end

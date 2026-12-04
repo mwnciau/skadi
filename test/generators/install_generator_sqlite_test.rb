@@ -26,6 +26,13 @@ module Skadi
 
         refute_match(/using: :gin/, content)
       end
+
+      def test_does_not_add_prefix_length_to_path_index
+        content = generate_migration "--db-engine=sqlite"
+
+        assert_match(/add_index :skadi_views, \[:path, :created_at\]$/, content)
+        refute_match "length:", content
+      end
     end
   end
 end

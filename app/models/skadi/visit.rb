@@ -32,11 +32,7 @@ module Skadi
     # @param user [ActiveModel::Model, nil]
     # @param request [ActionDispatch::Request]
     # @return [Skadi::Visit]
-    def self.build_from(tracking_token, user_id = nil, request = nil, cookies_enabled: nil)
-      if cookies_enabled.nil?
-        cookies_enabled = request&.cookie_jar&.key?("skadi_id") || false
-      end
-
+    def self.build_from(tracking_token, user_id = nil, request = nil, cookies_enabled:)
       new(
         visit_token: SecureRandom.uuid_v7,
         tracking_token: tracking_token,
@@ -55,5 +51,7 @@ module Skadi
         cookies_enabled: cookies_enabled,
       )
     end
+
+    ActiveSupport.run_load_hooks(:skadi_visit, self)
   end
 end
