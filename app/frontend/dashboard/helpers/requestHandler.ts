@@ -54,7 +54,11 @@ export const fetchChartData = (chart: string | ChartConfig, tabFilters: TabFilte
   }).then(handleResponseError);
 };
 
-export const saveDashboard = (dashboardConfig: DashboardConfig, details: DashboardDetails) => {
+export const saveDashboard = (
+  dashboardConfig: DashboardConfig,
+  details: DashboardDetails,
+  updatedAt: string,
+): Promise<{ updated_at: string }> => {
   return fetch(updateDashboardPath, {
     method: "POST",
     headers: {
@@ -66,6 +70,8 @@ export const saveDashboard = (dashboardConfig: DashboardConfig, details: Dashboa
       name: details.name?.trim() || undefined,
       description: details.description ?? "",
       configuration: dashboardConfig,
+      // The server rejects the save if the dashboard has been changed since this version
+      updated_at: updatedAt,
     }),
   }).then(handleResponseError);
 };

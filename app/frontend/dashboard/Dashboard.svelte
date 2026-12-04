@@ -1,10 +1,11 @@
 <script lang="ts">
-import { untrack } from "svelte";
+import { tick, untrack } from "svelte";
 import type { ChartConfig, DashboardDetails, DashboardTabConfig, TabFilters } from "../types.d.ts";
 import Filter from "./components/Filter.svelte";
 import ChartWrapper from "./dashboardElements/ChartWrapper.svelte";
 import TabEditor from "./editors/TabEditor.svelte";
-import { deleteDashboard, saveDashboard } from "./helpers/requestHandler";
+import { DashboardSaver } from "./helpers/dashboardSaver.svelte";
+import { deleteDashboard } from "./helpers/requestHandler";
 import Tabs from "./Tabs.svelte";
 
 const callingScript = document.querySelector<HTMLElement>("[data-dashboard-config]") as HTMLElement;
@@ -34,12 +35,30 @@ let tabFilters: TabFilters = $state(untrack(() => ({
 let justAddedChartId: string | null = $state(null);
 let editingEnabled: boolean = $state(false);
 
-const finishEditing = () => {
+const saver = new DashboardSaver(callingScript.dataset.dashboardUpdatedAt as string, () => {
+  if (details.name?.trim()) {
+    lastValidName = details.name.trim();
+  }
+
+  return [tabs, details];
+});
+
+const finishEditing = async () => {
   if (!details.name?.trim()) {
     details.name = lastValidName;
   }
 
   editingEnabled = false;
+
+  // Wait for the effect below to schedule the latest changes, then save them without waiting for the delay
+  await tick();
+  saver.flush();
+}
+
+const onBeforeUnload = (event: BeforeUnloadEvent) => {
+  if (saver.hasUnsavedChanges) {
+    event.preventDefault();
+  }
 }
 
 let confirmDeleteDashboard: boolean = $state(false);
@@ -51,11 +70,8 @@ const onDeleteDashboard = () => {
 
   deleteDashboard()
     .then(() => {
-      // Stop any pending autosave retry from recreating requests against the deleted dashboard
-      if (saveTimeout !== null) {
-        clearTimeout(saveTimeout);
-        saveTimeout = null;
-      }
+      // Stop any scheduled save from recreating requests against the deleted dashboard, or blocking the navigation
+      saver.cancel();
 
       window.location.href = dashboardsIndexPath;
     })
@@ -65,9 +81,6 @@ const onDeleteDashboard = () => {
       console.error("Failed to delete dashboard", error);
     });
 }
-
-let saving: boolean = $state(false);
-let saveError: boolean = $state(false);
 
 const selectTab = (tab: string) => {
   justAddedChartId = null;
@@ -154,36 +167,6 @@ const onDelete = () => {
   tabs.splice(currentIndex, 1);
 }
 
-let saveTimeout: number | null = null;
-const save = () => {
-  saving = true;
-
-  if (saveTimeout !== null) {
-    clearTimeout(saveTimeout);
-    saveTimeout = null;
-  }
-
-  if (details.name?.trim()) {
-    lastValidName = details.name.trim();
-  }
-
-  saveDashboard(tabs, details)
-    .then(() => {
-      saving = false;
-      saveError = false;
-    })
-    .catch(error => {
-      saving = false;
-      saveError = true;
-      console.error("Failed to save dashboard", error);
-
-      saveTimeout = setTimeout(() => {
-        save();
-        saveTimeout = null;
-      }, 10000)
-    });
-}
-
 let isMounted = false;
 $effect(() => {
   if (!isMounted) {
@@ -195,9 +178,11 @@ $effect(() => {
     return;
   }
 
-  save();
+  saver.schedule();
 });
 </script>
+
+<svelte:window onbeforeunload={onBeforeUnload} />
 
 <div class="sm:sticky z-20 h-0 top-4 w-max ml-auto -mb-4 sm:mb-0">
   {#if editingEnabled}
@@ -258,11 +243,11 @@ $effect(() => {
   newTab={newTab}
 />
 <main class="w-full mx-auto flex flex-col gap-4 pt-4">
-  {#if saving}
+  {#if saver.status === "pending" || saver.status === "saving"}
     <div class="fixed bottom-2 right-2 z-10 p-2 bg-ice-50 border border-ice-200 text-ice-700">
       <p>Saving your changes...</p>
     </div>
-  {:else if saveError}
+  {:else if saver.status === "error"}
     <div class="fixed bottom-2 right-2 z-10 p-2 bg-dawn-50 border border-dawn-200 text-dawn-700">
       <p>Something went wrong when trying to save the dashboard. Retrying in 10 seconds...</p>
     </div>
