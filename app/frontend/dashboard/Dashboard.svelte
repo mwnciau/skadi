@@ -170,16 +170,17 @@ const onDelete = () => {
 
 let isMounted = false;
 $effect(() => {
-  if (!isMounted) {
-    // Deep read tabs and details so they're marked as dependencies
-    JSON.stringify([tabs, details]);
+  // Deep read tabs and details so they're marked as dependencies
+  JSON.stringify([tabs, details]);
 
+  if (!isMounted) {
     isMounted = true;
 
     return;
   }
 
-  saver.schedule();
+  // The saver's status isn't a reason to save, so it mustn't become a dependency
+  untrack(() => saver.schedule());
 });
 </script>
 

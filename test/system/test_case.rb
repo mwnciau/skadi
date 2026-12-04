@@ -1,4 +1,5 @@
 require "test_helper"
+require "factory_bot_rails"
 require "capybara/cuprite"
 require "database_cleaner/core"
 require_relative "system_test_helpers"
@@ -11,6 +12,7 @@ module System
   # site. System tests are slow and hard to maintain, so we only write the highest value tests.
   class TestCase < ActionDispatch::SystemTestCase
     include SystemTestHelpers
+    include ::FactoryBot::Syntax::Methods
 
     Capybara.default_max_wait_time = 15
     Capybara.disable_animation = true
