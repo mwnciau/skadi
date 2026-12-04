@@ -4,7 +4,7 @@
 - Add `dashboard_forbidden_method` configuration option, e.g. to redirect forbidden users to a login page
 - Add `tracking_rate_limit` and `tracking_rate_limit_period` configuration options, and raise the default rate limit to 200 requests per minute
 - Add `ControllerDelegate#consent` to match the frontend API
- Allow consent to be updated on pages without a tracked view, including `do_not_track` pages
+- Allow consent to be updated on pages without a tracked view, including `do_not_track` pages
 - Fix user consent not applying immediately
 - Fix dashboard visit datasets not including visits with users
 - Fix dashboard validator crashing on some malformed configurations
