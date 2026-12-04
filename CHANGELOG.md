@@ -1,5 +1,6 @@
 ## 0.5.0 [2026-12-04]
 - Add multiple dashboards: `/skadi` lists the dashboards, and users with edit permission can create, rename, describe and delete them
+- Reject dashboard saves based on an outdated version, so editors can't overwrite each other's changes. Saves are now debounced and sent one at a time.
 - Add `dashboard_database` configuration option to run dashboard queries on a separate (e.g. read-only) connection
 - Add `dashboard_forbidden_method` configuration option, e.g. to redirect forbidden users to a login page
 - Add `tracking_rate_limit` and `tracking_rate_limit_period` configuration options, and raise the default rate limit to 200 requests per minute
