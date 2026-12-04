@@ -6,6 +6,7 @@ module Skadi
     class UnsupportedOperatorError < Error; end
     class DatasetConfigurationError < Error; end
 
+    validates :name, presence: true
     validates_with DashboardValidator
 
     # Used by the validator to prevent the unauthorised use of SQL, while allowing existing charts that use SQL to be duplicated.

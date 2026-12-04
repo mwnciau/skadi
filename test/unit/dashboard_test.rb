@@ -2,6 +2,13 @@ require_relative "test_case"
 
 module Skadi::Unit
   class DashboardTest < TestCase
+    test "name must be present" do
+      dashboard = build :dashboard, name: ""
+
+      assert_not dashboard.valid?
+      assert_includes dashboard.errors.full_messages, "Name can't be blank"
+    end
+
     test "blank_configuration is a valid configuration with one empty tab" do
       dashboard = Skadi::Dashboard.new(name: "New dashboard", configuration: Skadi::Dashboard.blank_configuration)
 

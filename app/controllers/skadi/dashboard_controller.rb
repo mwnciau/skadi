@@ -50,6 +50,7 @@ module Skadi
     def update
       return head :forbidden unless can_edit
 
+      @dashboard.assign_attributes(params.permit(:name, :description))
       # The dashboard validator will strongly check the structure of :configuration
       @dashboard.configuration = params.to_unsafe_h[:configuration]
 

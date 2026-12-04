@@ -106,6 +106,64 @@ module Skadi::Integration
         assert_response :forbidden
       end
 
+      test "show passes the dashboard details and paths to the frontend" do
+        dashboard = create :dashboard, name: "Sales", description: "Weekly sales figures"
+
+        get skadi.dashboard_path(dashboard)
+
+        assert_response :ok
+        assert_select "script[data-dashboard-name=?]", "Sales"
+        assert_select "script[data-dashboard-description=?]", "Weekly sales figures"
+        assert_select "script[data-fetch-data-path=?]", skadi.dashboard_data_path(dashboard)
+        assert_select "script[data-update-dashboard-path=?]", skadi.dashboard_update_path(dashboard)
+        assert_select "script[data-delete-dashboard-path=?]", skadi.dashboard_path(dashboard)
+        assert_select "script[data-dashboards-index-path=?]", skadi.root_path
+      end
+
+      test "update saves the name and description" do
+        dashboard = create :dashboard
+
+        post skadi.dashboard_update_path(dashboard), params: { name: "Sales", description: "Weekly sales figures", configuration: dashboard.configuration }, as: :json
+
+        assert_response :ok
+        dashboard.reload
+        assert_equal "Sales", dashboard.name
+        assert_equal "Weekly sales figures", dashboard.description
+      end
+
+      test "update keeps the name and description when they are not sent" do
+        dashboard = create :dashboard, name: "Sales", description: "Weekly sales figures"
+
+        post skadi.dashboard_update_path(dashboard), params: { configuration: dashboard.configuration }, as: :json
+
+        assert_response :ok
+        dashboard.reload
+        assert_equal "Sales", dashboard.name
+        assert_equal "Weekly sales figures", dashboard.description
+      end
+
+      test "update rejects a blank name" do
+        dashboard = create :dashboard, name: "Sales"
+
+        post skadi.dashboard_update_path(dashboard), params: { name: "", configuration: dashboard.configuration }, as: :json
+
+        assert_response :unprocessable_content
+        assert_see "Name can't be blank"
+        assert_equal "Sales", dashboard.reload.name
+      end
+
+      test "update only changes the dashboard in the URL" do
+        dashboard = create :dashboard, name: "Sales"
+        other_dashboard = create :dashboard, name: "Traffic"
+
+        post skadi.dashboard_update_path(dashboard), params: { name: "Renamed", configuration: Skadi::Dashboard.blank_configuration }, as: :json
+
+        assert_response :ok
+        other_dashboard.reload
+        assert_equal "Traffic", other_dashboard.name
+        assert_equal Skadi::Dashboard.default_configuration, other_dashboard.configuration
+      end
+
       test "destroy deletes the dashboard" do
         dashboard = create :dashboard
 
