@@ -64,7 +64,7 @@ module System
       assert_text CONFLICT_MESSAGE
       assert_equal "Renamed by someone else", dashboard.reload.name
 
-      click_button "Reload"
+      click_link "Reload"
 
       assert_selector "h1", text: "Renamed by someone else"
       assert_no_text CONFLICT_MESSAGE

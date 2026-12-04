@@ -123,12 +123,13 @@ module Skadi::Integration
 
       test "update returns the new updated_at" do
         dashboard = create :dashboard, updated_at: 1.day.ago
+        original_timestamp = dashboard.updated_at_timestamp
 
         post_dashboard_update dashboard, { name: "Sales", configuration: dashboard.configuration }
 
         assert_response :ok
         assert_equal dashboard.reload.updated_at_timestamp, response.parsed_body["updated_at"]
-        refute_equal Skadi::Dashboard.timestamp(1.day.ago), response.parsed_body["updated_at"]
+        refute_equal original_timestamp, response.parsed_body["updated_at"]
       end
 
       test "update succeeds when each save uses the updated_at returned by the previous one" do
